@@ -1,0 +1,6 @@
+# For a radio on a USB cable. Switched on in .env (COMPOSE_FILE and MESHCHAT_USB_DEVICE).
+# Only this one device is passed into the container; the page lists it as ttyUSB0.
+services:
+  meshchat:
+    devices:
+      - "${MESHCHAT_USB_DEVICE:?set MESHCHAT_USB_DEVICE in .env to your radio under /dev/serial/by-id/}:/dev/ttyUSB0"

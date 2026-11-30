@@ -1,0 +1,11 @@
+# A second copy of every backup, in a folder from another machine. Switched on in .env (COMPOSE_FILE and
+# MESHCHAT_BACKUP_COPY), then in the page under Settings, Contacts.
+services:
+  meshchat:
+    volumes:
+      - type: bind
+        source: ${MESHCHAT_BACKUP_COPY:?set MESHCHAT_BACKUP_COPY in .env to the folder for the second copy}
+        target: /backup-copy
+        bind:
+          # a folder that is missing is an error, not silently created
+          create_host_path: false

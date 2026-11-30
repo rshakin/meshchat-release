@@ -1,0 +1,9 @@
+.DS_Store
+.env
+*.log
+*.token
+data/
+# backups hold the private key and messages
+backups/
+backup-copy/
+meshchat-backup-copy/

@@ -1,0 +1,18 @@
+# MeshChat in one container: the page and the radio server on one port. Guide: docs/INSTALL-DOCKER.md.
+# Copy this file and env.example (as .env) into a folder of your own, outside the source folder, so your
+# data and settings stay where they are when the source is updated. Settings go in .env.
+services:
+  meshchat:
+    build: ${MESHCHAT_SOURCE:?set MESHCHAT_SOURCE in .env to the folder holding the MeshChat source}
+    image: meshchat:1.1.14
+    restart: unless-stopped
+    ports:
+      - "${MESHCHAT_PORT:-8000}:8000"
+    volumes:
+      # everything MeshChat stores: database, key file, sign-in, backups
+      - ./data:/app/data
+    environment:
+      MESHCORE_DATABASE_PATH: data/meshcore.db
+      # only for a second web address, such as a proxy that does not pass on the Host header
+      MESHCORE_ALLOWED_ORIGINS: ${MESHCHAT_ALLOWED_ORIGINS:-}
+      TZ: ${TZ:-UTC}

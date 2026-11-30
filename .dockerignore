@@ -1,0 +1,16 @@
+# Only what the image needs. Nothing else is sent to Docker, so test data, databases and keys cannot end up in it.
+**
+!LICENSE
+!app/**
+!deploy/container/config.js
+!meshchat-backend/app/**
+!meshchat-backend/tools/restore_backup.py
+!meshchat-backend/pyproject.toml
+!meshchat-backend/uv.lock
+!meshchat-backend/LICENSE.md
+!meshchat-backend/LICENSES.md
+# one install's own page settings: the image gets deploy/container/config.js instead
+app/config.js
+**/__pycache__
+**/*.pyc
+**/.DS_Store

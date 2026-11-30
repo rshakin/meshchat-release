@@ -1,0 +1,55 @@
+/* Settings page */
+.settings { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 22px 28px; display: flex; flex-direction: column; gap: 14px; color-scheme: dark; }
+.settings > * { width: 100%; max-width: 560px; flex: none; }
+.chipbar a.fchip { display: inline-flex; align-items: center; text-decoration: none; }
+.set-card { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: rgba(255,255,255,.03); }
+.set-card h2 { margin: 0; font-size: 14px; color: var(--strong); }
+.set-form { display: flex; flex-direction: column; gap: 14px; }
+.settings input[type=text], .settings input[type=number], .settings select { height: 38px; padding: 0 11px; border-radius: 9px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); width: 100%; min-width: 0; }
+.settings select option { background: #131c31; }
+.settings input:focus, .settings select:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.settings summary { cursor: pointer; font-size: 13px; color: var(--accent); }
+.settings details > .set-form { margin-top: 12px; }
+.set-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.set-list { display: flex; flex-direction: column; gap: 8px; }
+.set-list:empty { display: none; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.set-row input[type=text] { flex: 1; width: auto; }
+.set-name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--strong); }
+.set-row .btn.small { height: 32px; }
+.settings a.set-link { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
+.set-scroll { max-height: 240px; overflow-y: auto; }
+.settings .rowbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+/* radio setup: the finder, test results and the first-run guide */
+.setup-seg, .setup-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.setup-chips:empty { display: none; }
+.setup-seg .fchip, .setup-chips .fchip { cursor: pointer; }
+.setup-addr { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+.setup-device { min-height: 32px; align-items: center; }
+.setup-box { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); font-size: 13px; overflow-wrap: anywhere; }
+.setup-box b { color: var(--strong); }
+.setup-box.good { border-color: #5fd590; }
+.setup-box.warn { border-color: #ffc07a; }
+.setup-box.bad { border-color: #ff9a9a; }
+.setup-state { display: flex; align-items: flex-start; gap: 10px; }
+.setup-state .dot { margin-top: 5px; flex: none; }
+.setup-state > div { min-width: 0; overflow-wrap: anywhere; }
+.signin.setup { z-index: 125; }   /* under the messages and the recovery code, over the page */
+.setup > .dlg { width: min(480px, 100%); }
+.setup input[type=text], .setup input[type=number], .setup input[type=password], .setup select { height: 38px; padding: 0 11px; border-radius: 9px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); width: 100%; min-width: 0; }
+.setup select option { background: #131c31; }
+.setup .set-row input[type=text] { flex: 1; width: auto; }
+.setup-steps { display: flex; gap: 5px; }
+.setup-steps i { flex: 1; height: 4px; border-radius: 3px; background: rgba(255,255,255,.14); }
+.setup-steps i.on { background: var(--accent); }
+.setup .rowbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+/* automatic repeater readings: the card, and the switch on a repeater's page */
+.auto-row .set-name { display: flex; flex-direction: column; gap: 2px; }
+.auto-row .set-name a { color: inherit; }
+.auto-add { font-size: 13px; color: var(--strong); }
+.auto-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: rgba(255,255,255,.03); flex: none; }
+.auto-bar .chk { align-items: center; color: var(--strong); }
+.auto-bar .chk input { margin: 0; }
+.auto-bar small { flex: 1; min-width: 0; }
+.auto-bar a { font-size: 12px; color: var(--accent); }
+.auto-top { padding: 12px 22px 0; }
