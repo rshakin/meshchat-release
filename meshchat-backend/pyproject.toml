@@ -1,6 +1,6 @@
 [project]
 name = "meshchat-backend"
-version = "1.1.14"
+version = "1.1.15"
 description = "Radio back end for MeshChat (MeshCore companion radio over serial)"
 requires-python = ">=3.11"
 dependencies = [

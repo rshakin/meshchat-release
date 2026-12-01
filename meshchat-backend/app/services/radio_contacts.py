@@ -50,6 +50,16 @@ def evict_removed_contact_from_library_cache(mc: MeshCore, public_key: str) -> N
     mc._contacts.pop(public_key, None)
 
 
+def remember_contact_in_library_cache(mc: MeshCore, payload: dict) -> None:
+    """List a contact just put on the radio in the library's contact cache."""
+    # LIBRARY INTERNAL FIXUP: add_contact() does not add to mc._contacts, which is only filled
+    # when the whole contact list is read. send_anon_req() looks the contact up there and gives
+    # up with "No contact found", without sending anything, when it is missing. The route in
+    # the cache also has to be the one on the radio. The library changes this dict, so copy it.
+    key = payload["public_key"]
+    mc._contacts[key] = {**mc._contacts.get(key, {}), **payload}
+
+
 def _error_code(result) -> int | None:
     if result is None or result.type != EventType.ERROR or not isinstance(result.payload, dict):
         return None

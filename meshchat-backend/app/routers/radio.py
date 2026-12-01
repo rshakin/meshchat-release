@@ -13,7 +13,7 @@ from app.models import (
 )
 from app.radio_sync import send_advertisement as do_send_advertisement
 from app.radio_sync import sync_radio_time
-from app.repository import ContactRepository
+from app.repository import ContactAdvertPathRepository, ContactRepository
 from app.routers.repeaters import request_anon_region_names
 from app.services import connection
 from app.services.radio_commands import (
@@ -28,6 +28,7 @@ router = APIRouter(prefix="/radio", tags=["radio"])
 
 AdvertLocationSource = Literal["off", "current"]
 RadioAdvertMode = Literal["flood", "zero_hop"]
+REGION_DISCOVERY_HEARD_DAYS = 30  # as the "repeaters your radio hears" list
 
 
 async def _prepare_connected(*, broadcast_on_success: bool) -> bool:
@@ -205,13 +206,14 @@ async def send_advertisement(request: RadioAdvertiseRequest | None = None) -> di
 def _dedupe_region_names(names: list[str]) -> list[str]:
     """Dedupe region names case-insensitively, preserving first-seen order.
 
-    Drops the wildcard ``*`` (means "allows unscoped flood", not a nameable
-    region) and blanks so the result is safe to merge into ``known_regions``.
+    Drops a leading ``#`` (``known_regions`` is stored without it), the wildcard
+    ``*`` (means "allows unscoped flood", not a nameable region) and blanks, so
+    the result is safe to merge into ``known_regions``.
     """
     out: list[str] = []
     seen: set[str] = set()
     for raw in names:
-        name = (raw or "").strip()
+        name = (raw or "").strip().removeprefix("#")
         if not name or name == "*" or name.lower() in seen:
             continue
         seen.add(name.lower())
@@ -222,8 +224,10 @@ def _dedupe_region_names(names: list[str]) -> list[str]:
 async def _resolve_region_discovery_targets(request: RadioRegionDiscoveryRequest) -> list[Contact]:
     """Resolve the repeater contacts to sweep for regions.
 
-    Explicit ``public_keys`` win (filtered to known repeaters); otherwise fall
-    back to the most recently seen repeater contacts. Capped at
+    Explicit ``public_keys`` win (filtered to known repeaters); otherwise the
+    repeaters heard directly, latest first. A repeater answers this question
+    only when the request reaches it with nobody in between being flooded, so
+    asking ones that were merely heard recently gets no answer. Capped at
     ``max_repeaters`` either way.
     """
     if request.public_keys:
@@ -241,7 +245,11 @@ async def _resolve_region_discovery_targets(request: RadioRegionDiscoveryRequest
             if len(targets) >= request.max_repeaters:
                 break
         return targets
-    return await ContactRepository.get_repeaters_by_recent(limit=request.max_repeaters)
+    nearby = await ContactAdvertPathRepository.get_nearby_repeaters(
+        max_hops=0, days=REGION_DISCOVERY_HEARD_DAYS
+    )
+    found = [await ContactRepository.get_by_key(r.public_key) for r in nearby]
+    return [contact for contact in found if contact is not None][: request.max_repeaters]
 
 
 @router.post("/discover-regions", response_model=RadioRegionDiscoveryResponse)
@@ -272,7 +280,9 @@ async def discover_regions(
         "discover_regions", pause_polling=True, suspend_auto_fetch=True
     ) as mc:
         for contact in targets:
-            names = await request_anon_region_names(mc, contact)
+            names = await request_anon_region_names(
+                mc, contact, heard_directly=not request.public_keys
+            )
             results.append(
                 RadioRegionDiscoveryRepeater(
                     public_key=contact.public_key,

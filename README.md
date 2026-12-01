@@ -13,7 +13,7 @@ stays connected to your radio, keeps your messages and contacts, and shows them 
 
 Everything is stored on your own server.
 
-This is version 1.1.14.
+This is version 1.1.15.
 
 ## Screenshots
 

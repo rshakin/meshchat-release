@@ -4,7 +4,7 @@ One container serves the web page and talks to your MeshCore radio. You set the 
 
 This MeshChat is not related to other projects called MeshChat, such as Reticulum MeshChat.
 
-These instructions are for MeshChat version 1.1.14. **Settings → Status and actions** shows the version you run.
+These instructions are for MeshChat version 1.1.15. **Settings → Status and actions** shows the version you run.
 
 ## What you need
 - A 64-bit Linux computer that stays on. ARM boards, such as a Raspberry Pi, are untested.

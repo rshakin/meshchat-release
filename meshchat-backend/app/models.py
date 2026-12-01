@@ -615,12 +615,12 @@ class RadioRegionDiscoveryRequest(BaseModel):
 
     Uses the guest-accessible anon regions request (direct-routed, so only
     repeaters in range answer). When ``public_keys`` is omitted, the sweep
-    targets the most recently seen repeater contacts.
+    targets the repeaters heard directly in the last 30 days, latest first.
     """
 
     public_keys: list[str] | None = Field(
         default=None,
-        description="Specific repeater public keys to query; None = most recent repeater contacts",
+        description="Specific repeater public keys to query; None = repeaters heard directly",
     )
     max_repeaters: int = Field(
         default=8,

@@ -32,6 +32,7 @@ from app.routers.server_control import (
     resolve_login_password,
     send_contact_cli_command,
 )
+from app.services.radio_contacts import add_contact_to_radio, remember_contact_in_library_cache
 from app.services.radio_runtime import radio_runtime as radio_manager
 
 logger = logging.getLogger(__name__)
@@ -295,24 +296,32 @@ def _parse_anon_region_names(names: str) -> list[RepeaterRegionEntry]:
     return entries
 
 
-async def request_anon_region_names(mc, contact: Contact) -> list[str] | None:
+async def request_anon_region_names(
+    mc, contact: Contact, *, heard_directly: bool = False
+) -> list[str] | None:
     """Send the guest anon regions request over an already-open radio session.
 
     Ensures the contact is on the radio, settles, then requests its
     flood-allowed region names. Returns the parsed names (wildcard ``*``
-    included), or ``None`` if the repeater did not answer (older firmware, out
-    of range, add failure). The caller must already hold ``radio_operation``.
-    This is the shared per-repeater primitive behind both the single-repeater
-    guest fallback and the radio-wide region discovery sweep.
+    included; empty if it lets no region through), or ``None`` if the repeater
+    did not answer (older firmware, out of range, add failure). With
+    ``heard_directly`` the request goes straight to it, unless the contact has a
+    route set by hand. The caller must already hold ``radio_operation``.
     """
+    payload = contact.to_radio_dict()
+    if heard_directly and not contact.has_route_override():
+        # No route: the library then asks with no repeater in between. A learned longer
+        # route is no use here (and the library cannot encode every such return path).
+        payload.update(out_path="", out_path_len=-1, out_path_hash_mode=-1)
     try:
-        await _ensure_on_radio(mc, contact)
+        await add_contact_to_radio(mc, payload=payload)
+        remember_contact_in_library_cache(mc, payload)
         await asyncio.sleep(1.0)  # settle after add_contact
         names = await mc.commands.req_regions_sync(contact.public_key, timeout=10, min_timeout=5)
     except Exception as exc:
         logger.debug("anon regions request failed for %s: %s", contact.public_key[:12], exc)
         return None
-    if not names:
+    if names is None:
         return None
     return [entry.name for entry in _parse_anon_region_names(names)]
 

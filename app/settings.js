@@ -138,13 +138,16 @@ window.meshSettings = (ui, tabKey) => {
       if (!have().length) regions.append(note('No regions yet.'));
       found.textContent = '';
       if (!heard) return;
-      found.append(note(`${heard.repeaters_answered} of ${heard.repeaters_queried} repeaters answered.${heard.regions.length ? '' : ' No region names came back.'}`));
+      const asked = heard.repeaters_queried;
+      found.append(note(asked
+        ? `${heard.repeaters_answered} of ${asked} repeater${asked === 1 ? '' : 's'} heard directly answered.${heard.regions.length ? '' : ' No region names came back.'}`
+        : 'Your radio has not heard any repeater directly in the last 30 days, so there is nobody to ask. You can still add a region by name.'));
       heard.regions.forEach((n) => found.append(itemRow(n, has(n) ? el('span', { class: 'note', text: 'in your list' }) : button('Add', () => setRegions([...have(), n]), 'small'))));
     }
     const newRegion = el('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', maxlength: 30, placeholder: 'Region name', 'aria-label': 'New region name' });
     const addRegion = el('form', { class: 'set-row', onsubmit: (e) => { e.preventDefault(); const n = bare(newRegion.value.trim()); if (n && !has(n)) setRegions([...have(), n]); newRegion.value = ''; } }, newRegion, el('button', { class: 'btn small', type: 'submit', text: 'Add' }));
     const ask = button('Ask nearby repeaters', async () => {
-      found.textContent = ''; found.append(note('Asking the repeaters heard most recently… this can take a minute.'));
+      found.textContent = ''; found.append(note('Asking the repeaters your radio hears directly… this can take a minute.'));
       try { heard = await post('/api/radio/discover-regions', {}); } catch (e) { heard = null; toast(`Could not ask the repeaters: ${e.message}`, true); }
       drawRegions();
     });
