@@ -6,14 +6,15 @@ stays connected to your radio, keeps your messages and contacts, and shows them 
 **Note on the name:** MeshChat is not related to other projects called MeshChat, such as Reticulum MeshChat.
 
 - Channels and direct messages, with unread counts, mentions and delivery marks.
+- Region scopes: pick one per channel, keep your own list of regions, and see which scope a message used.
 - The people and repeaters your radio has heard, with route tools.
 - Readings (on request or automatic) and an admin console for your repeaters.
 - Radio settings, nightly backups, restore from the page and an optional password.
-- A phone layout.
+- A phone layout, with phone alerts over https.
 
 Everything is stored on your own server.
 
-This is version 1.1.15.
+This is version 1.1.16.
 
 ## Screenshots
 
@@ -73,5 +74,5 @@ MeshChat is not an official MeshCore product.
 
 ## Open items
 
-- https and phone notifications.
+- https built in (until then, put a reverse proxy in front).
 - A map of nodes.

@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     skip_post_connect_sync: bool = False
     basic_auth_username: str = ""
     basic_auth_password: str = ""
+    # the contact Web Push asks a sender to name; Apple refuses made-up endings such as .local
+    vapid_subject: str = "mailto:meshchat@example.com"
+    push_extra_hosts: str = ""  # tests only: extra "host:port" stand-ins for a browser push service
 
     @model_validator(mode="after")
     def validate_transport_exclusivity(self) -> "Settings":
@@ -149,6 +152,8 @@ def setup_logging() -> None:
                 "handlers": ["default"],
             },
             "loggers": {
+                # its debug messages carry the values being stored, keys among them
+                "aiosqlite": {"level": "INFO"},
                 "uvicorn": {
                     "level": settings.log_level,
                     "handlers": ["default"],

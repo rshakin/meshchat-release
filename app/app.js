@@ -216,8 +216,9 @@ function rowEl(o) {
 }
 // small context menu: "Hide channel", then a Yes / No right in the menu
 let ctxAnchor = null;   // the button that opened the menu, when there is one: clicking it again closes the menu
-function closeCtx() { const m = document.getElementById('ctx'); if (m) m.remove(); const sc = document.getElementById('ctxScrim'); if (sc) sc.remove(); if (ctxAnchor) ctxAnchor.setAttribute('aria-expanded', 'false'); ctxAnchor = null; document.removeEventListener('mousedown', ctxOutside, true); document.removeEventListener('keydown', ctxKey, true); window.removeEventListener('scroll', closeCtx, true); }
+function closeCtx() { const m = document.getElementById('ctx'); if (m) m.remove(); const sc = document.getElementById('ctxScrim'); if (sc) sc.remove(); if (ctxAnchor) ctxAnchor.setAttribute('aria-expanded', 'false'); ctxAnchor = null; document.removeEventListener('mousedown', ctxOutside, true); document.removeEventListener('keydown', ctxKey, true); window.removeEventListener('scroll', ctxScroll, true); }
 const ctxOutside = (e) => { const m = document.getElementById('ctx'); if (m && !m.contains(e.target) && !(ctxAnchor && ctxAnchor.contains(e.target))) closeCtx(); };
+const ctxScroll = (e) => { const m = document.getElementById('ctx'); if (m && !m.contains(e.target)) closeCtx(); };   // a long menu may scroll
 const ctxKey = (e) => { if (e.key === 'Escape') { const a = ctxAnchor; closeCtx(); if (a && a.isConnected) a.focus(); } };
 function openCtx(x, y, menu) {
   closeCtx();
@@ -233,8 +234,8 @@ function openCtx(x, y, menu) {
     m.textContent = '';
     if (sheet && menu.name) m.append(el('div', { class: 'ctx-title', role: 'presentation', text: menu.name }));
     if (menu.text) m.append(el('div', { class: 'ctx-text', text: menu.text }));
-    (menu.items || []).forEach((it) => m.append(it.head ? el('div', { class: 'ctx-head', role: 'presentation', text: it.head })
-      : el('button', { class: `ctx-item${it.danger ? ' danger' : ''}${it.sep ? ' sep' : ''}`, role: 'menuitem', type: 'button', text: it.text, onclick: () => { if (it.ask) showAsk(it); else { closeCtx(); it.run(); } } })));
+    (menu.items || []).forEach((it) => { const n = it.head ? el('div', { class: `ctx-head${it.sep ? ' sep' : ''}`, role: 'presentation', text: it.head })
+      : el('button', { class: `ctx-item${it.danger ? ' danger' : ''}${it.sep ? ' sep' : ''}`, role: it.checked === undefined ? 'menuitem' : 'menuitemradio', 'aria-checked': it.checked === undefined ? null : String(it.checked), type: 'button', text: it.text, onclick: () => { if (it.ask) showAsk(it); else { closeCtx(); it.run(); } } }); if (it.scope !== undefined && !it.head) n.prepend(scopeMark(it.scope)); m.append(n); });
     if (sheet) m.append(el('button', { class: 'ctx-item ctx-cancel', role: 'menuitem', type: 'button', text: menu.items && menu.items.length ? 'Cancel' : 'Close', onclick: closeCtx }));
     const f = m.querySelector('button'); f && f.focus();
   };
@@ -249,7 +250,7 @@ function openCtx(x, y, menu) {
   document.body.append(m); if (menu.confirm) showAsk(menu.confirm); else { showMain(); place(); }
   ctxAnchor = menu.anchor || null; if (ctxAnchor) ctxAnchor.setAttribute('aria-expanded', 'true');
   document.addEventListener('keydown', ctxKey, true);
-  if (!sheet) { document.addEventListener('mousedown', ctxOutside, true); window.addEventListener('scroll', closeCtx, true); }
+  if (!sheet) { document.addEventListener('mousedown', ctxOutside, true); window.addEventListener('scroll', ctxScroll, true); }
 }
 // favorites sit at the top of the channel list and in the Favorites filter on Nodes
 async function toggleFavorite(type, id) {
@@ -811,18 +812,27 @@ function hopName(pathHex, pathLen) {
 }
 function tipChip(text, cls, tip) { const c = chip(text, cls); c.classList.add('dtip'); c.setAttribute('data-tip', tip); c.tabIndex = 0; return c; }
 const hopWord = (n) => (n === 0 ? 'direct' : `${n} hop${n === 1 ? '' : 's'}`);
+// The radio hands a heard packet to the computer only up to 173 bytes, so repeats of a channel message can be reported only while "Name: text" is at most this long (same number in the back end).
+const REPORTABLE_BYTES = 155;
+const tooLongToReport = (m) => m.type === 'CHAN' && utf8Len(m.text) + (m.sender_name ? 0 : 2) > REPORTABLE_BYTES;
 function sentChips(m) {
   const out = [], dm = m.type === 'PRIV', paths = m.paths || [];
   // one green "Sent"; the tooltip says who repeated it and over how many hops
   const lines = paths.map((p) => `${hopName(p.path, p.path_len) || 'a repeater'} \u00b7 ${p.path_len} hop${p.path_len === 1 ? '' : 's'}${sigRate(p.snr, p.rssi) ? ` \u00b7 ${sigRate(p.snr, p.rssi)}` : ''}`);
+  const unseen = !paths.length && tooLongToReport(m);   // no repeat can ever show, so do not say "yet"
+  const unseenTip = 'This message is too long for the radio to report repeats. It was sent; repeaters may still pass it on.';
   const tip = dm ? (m.acked > 0 ? 'Delivered: the contact confirmed it received this message' : 'Sent over the radio; no delivery confirmation yet')
-    : lines.length ? `Repeated by:\n${lines.join('\n')}` : 'Sent over the radio. No repeat heard yet.';
-  const scopeLine = dm ? '' : `${scopeText(S.channels.find((c) => c.key === m.conversation_key))} (the channel's current setting)\n`;
+    : lines.length ? `Repeated by:\n${lines.join('\n')}` : unseen ? 'Sent over the radio.' : 'Sent over the radio. No repeat heard yet.';
+  const channel = dm ? null : S.channels.find((c) => c.key === m.conversation_key);
+  const used = dm || m.sent_scope == null ? null : m.sent_scope;   // null: sent before the scope was recorded
+  const scopeLine = dm ? '' : used === null ? `${scopeText(channel)} (the channel's current setting)\n` : `Sent with ${scopeWords(used)}\n`;
   // one chip, two states: plain "Sent" until it was heard repeated (channel) or confirmed by the contact (DM), then a green check mark
   const heard = dm ? m.acked > 0 : paths.length > 0;
   out.push(tipChip(heard ? (dm ? '\u2713 Delivered' : '\u2713 Sent') : 'Sent', heard ? 'ok' : '', scopeLine + tip));
   // next to it: how many times a channel message was heard repeated, or how many hops a delivered direct message took
   if (!dm && paths.length) out.push(tipChip(`heard ${paths.length}\u00d7`, '', `Repeats of this message your radio heard: ${paths.length}`));
+  if (unseen) out.push(tipChip('repeats not shown', '', unseenTip));
+  if (used !== null && (used || scopeOf(channel).name)) out.push(scopeTint(tipChip(used ? `scope #${bareScope(used)}` : 'no scope', 'scopechip', `Sent with ${scopeWords(used)}.`), bareScope(used)));
   const hops = m.delivery_hops;
   if (dm && heard && hops != null) out.push(tipChip(hopWord(hops), '', hops ? `Hops it took to reach the contact: ${hops}` : 'Reached the contact with no repeater in between'));
   return out;
@@ -832,7 +842,7 @@ function msgChips(m) {
   if (m.outgoing) out.push(...sentChips(m));
   else {
     const p = m.paths && m.paths[0];
-    if (m.region) out.push(chip(`scope ${m.region}`));   // the region the sender used, when the server can resolve it
+    if (m.region) out.push(scopeTint(chip(`scope ${m.region}`, 'scopechip'), m.region));   // the region the sender used, when the server can resolve it
     if (p && p.path_len != null) out.push(chip(hopWord(p.path_len)));
     if (p && (p.snr != null || p.rssi != null)) { const w = sigRate(p.snr, p.rssi); out.push(el('span', { class: 'chip sigchip dotonly', role: 'img', 'aria-label': `Signal ${w}`, tabindex: '0', 'data-tip': `Signal ${w}\n${tipLines(p.snr, p.rssi)}` }, el('i', { style: `background:${TONES[w]}` }))); }
   }
@@ -875,41 +885,142 @@ function renderMsgs(kind, keepFromBottom) {
   box.scrollTop = keepFromBottom ? box.scrollHeight - before : box.scrollHeight;
 }
 // Scope (MeshCore regional flood scope): a channel's own setting wins ('*' = forced unscoped), else the app-wide default, else none.
+// What a send uses: the channel's send scope (picked by the owner, or set from a received message) when it has
+// one, else its own setting, else the app default. `how` says which: 'manual', 'auto', 'this channel' or 'default'.
 function scopeOf(ch) {
+  if (ch && ch.send_scope != null) return { name: ch.send_scope || null, src: ch.send_scope_source === 'auto' ? 'auto' : 'manual' };
+  return settingOf(ch);
+}
+// the channel setting alone (what "Channel setting" in the menu means)
+function settingOf(ch) {
   const ov = ch && ch.flood_scope_override, def = (S.settings && S.settings.flood_scope) || '';
   if (ov === '*') return { name: null, src: 'this channel' };
   if (ov) return { name: ov, src: 'this channel' };
   return def ? { name: def, src: 'default' } : { name: null, src: 'default' };
 }
+// "from Ann's message at 20:14" for a scope set automatically
+const autoWhy = (ch) => `${ch.send_scope_from ? `${ch.send_scope_from}\u2019s message` : 'the last received message'}${ch.send_scope_at ? ` at ${hm(ch.send_scope_at)}` : ''}`;
 function scopeTip(ch) {
-  const sc = scopeOf(ch);
-  return sc.name ? `Messages you send here are tagged with the ${sc.name} region (${sc.src === 'this channel' ? 'set on this channel' : 'the app-wide default'}).\nWhether a repeater passes them on depends on its own region settings.` : 'Messages you send here carry no region tag (plain flood).';
+  const sc = scopeOf(ch), words = sc.name ? `tagged with the ${sc.name} region` : 'sent with no region tag (plain flood)';
+  const why = sc.src === 'auto' ? `Set automatically from ${autoWhy(ch)}.\nPick another to override it until a newer message arrives.`
+    : sc.src === 'manual' ? 'Picked by you. It stays until you change it or a newer message with a saved region arrives.'
+    : sc.src === 'this channel' ? 'Set on this channel.' : 'The app-wide default.';
+  return `Messages you send here are ${words}.\n${why}\nWhether a repeater passes them on depends on its own region settings.`;
 }
-// the scope as a small tag beside the channel name (globe icon + region), muted when there is none
-function scopeTag(ch) {
+// A scope always has the same colour: a hue from its name, plus a shape, so colour is never the only sign (the name is always written too).
+const SCOPE_SHAPES = ['\u25cf', '\u25a0', '\u25b2', '\u25c6', '\u2605', '\u2b22'];
+function scopeHash(name) { let h = 2166136261; for (const c of bareScope(name)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; }
+const scopeHue = (name) => (name ? (scopeHash(name) * 137.508) % 360 | 0 : null);
+const scopeShape = (name) => (name ? SCOPE_SHAPES[(scopeHash(name) >>> 9) % SCOPE_SHAPES.length] : '\u25cb');
+function scopeMark(name) { const m = el('span', { class: 'scope-mark', 'aria-hidden': 'true', text: scopeShape(name) }); if (name) m.style.setProperty('--sh', scopeHue(name)); return m; }
+function scopeTint(node, name) { node.classList.add(name ? 'scope-tint' : 'scope-none'); if (name) node.style.setProperty('--sh', scopeHue(name)); return node; }
+// The scope button beside the channel name: the scope the next message goes out with, and "auto" when a received message set it.
+function scopeButton(ch) {
+  const sc = scopeOf(ch), auto = sc.src === 'auto';
+  const label = sc.name ? `${sc.name}` : 'No scope';
+  const b = el('button', { type: 'button', class: `scope-chip${auto ? ' auto' : ''}`, 'data-tip': `${scopeTip(ch)}\nClick to pick another scope, or to change the channel's setting.`, 'data-key': ch.key, 'aria-label': `Region scope: ${label}${auto ? ', set automatically from the last received message' : ''}`, 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
+  scopeTint(b, sc.name);
+  b.append(scopeMark(sc.name), el('span', { class: 'scope-label', text: label }));
+  if (auto) b.append(el('span', { class: 'scope-auto', text: 'auto' }));
+  b.append(el('span', { class: 'caret', 'aria-hidden': 'true', text: '\u25be' }));
+  b.addEventListener('click', () => { if (ctxAnchor === b) { closeCtx(); return; } openScopeMenu(b, ch.key); });
+  return b;
+}
+async function openScopeMenu(anchor, key) {
+  try { S.settings = await get('/api/settings'); } catch (e) { /* the names this page already has */ }   // saved on another device
+  const ch = S.channels.find((c) => c.key === key); if (!ch || !anchor.isConnected) return;
+  const set = bareScope(settingOf(ch).name), cur = ch.send_scope, curName = cur ? bareScope(cur) : null;
+  const choice = (text, value, checked, scope) => ({ text, checked, scope, run: () => pickScope(key, value) });
+  const names = [...new Set([...knownScopes(), ...(curName ? [curName] : [])])];
+  const r = anchor.getBoundingClientRect();
   const sc = scopeOf(ch);
-  const t = el('span', { class: `scope-chip${sc.name ? '' : ' none'}`, tabindex: '0', 'data-tip': scopeTip(ch) });
-  t.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3c2.5 2.5 3.5 5.5 3.5 9S14.5 18.5 12 21M12 3C9.5 5.5 8.5 8.5 8.5 12S9.5 18.5 12 21M3 12h18"/></svg>';
-  t.append(sc.name || 'No scope');
-  return t;
+  openCtx(r.left, r.bottom + 4, { anchor, name: `Region scope \u00b7 ${ch.name}`, items: [
+    { head: sc.src === 'auto' ? `Sends with \u00b7 auto from ${autoWhy(ch)}` : 'Sends with' },
+    choice(`Channel setting (${set ? `#${set}` : 'no scope'})`, undefined, cur == null, set),
+    choice('No scope', '', cur === '', ''),
+    ...names.map((n) => choice(`#${n}`, n, curName === n, n)),
+    { text: 'Other region\u2026', checked: false, run: () => otherScopeDialog(key) },
+    { head: 'Every message in this channel', sep: true },
+    { text: 'Change channel setting\u2026', run: () => openChannelScopeMenu(anchor, key) },
+  ] });
+}
+// the second step of that menu: the setting every message in the channel uses
+function openChannelScopeMenu(anchor, key) {
+  const ch = S.channels.find((c) => c.key === key); if (!ch || !anchor.isConnected) return;
+  const cur = ch.flood_scope_override, curName = cur && cur !== '*' ? bareScope(cur) : null, def = bareScope(S.settings && S.settings.flood_scope);
+  const choice = (text, value, checked, scope) => ({ text, checked, scope, run: () => saveChannelScope(ch, value).catch((e) => toast(`Could not save the scope: ${e.message}`, true)) });
+  const r = anchor.getBoundingClientRect();
+  openCtx(r.left, r.bottom + 4, { anchor, name: `Channel setting \u00b7 ${ch.name}`, items: [
+    { head: 'Every message in this channel' },
+    choice(`App default (${def ? `#${def}` : 'no scope'})`, '', !cur, def),
+    choice('No scope', '*', cur === '*', ''),
+    ...[...new Set([...knownScopes(), ...(curName ? [curName] : [])])].map((n) => choice(`#${n}`, n, curName === n, n)),
+    { text: 'Other region\u2026', checked: false, run: () => scopeDialog(ch) },
+  ] });
+}
+async function saveChannelScope(ch, value) {
+  const upd = await post(`/api/channels/${encodeURIComponent(ch.key)}/flood-scope-override`, { flood_scope_override: value });
+  upsert(S.channels, upd, 'key'); renderLists();
+  const r = route(); if (r.kind === 'channel' && r.key === ch.key) { if (r.sub) render(); else { paintScope(ch.key); renderMsgs('channel', true); renderInfoConversation('channel', ch.key); } }
+  toast('Scope saved');
+}
+function otherScopeDialog(key) {
+  const input = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: 31, placeholder: 'e.g. my-region', 'aria-label': 'Region name' });
+  openDialog('Region to send with', el('div', {}, field('Region name', input, 'Stays until you change it or a newer received message with a saved region sets another. Region names are case-sensitive.'), regionChips(input)), 'Use it', async (close) => {
+    const name = bareScope(input.value.trim()); if (!name) throw new Error('Type a region name');
+    await pickScope(key, name); close();
+  });
+}
+// the owner's pick is kept on the server (value undefined = back to the channel setting), so every device and a restart see it
+async function pickScope(key, value) {
+  try {
+    const upd = await post(`/api/channels/${encodeURIComponent(key)}/send-scope`, { scope: value === undefined ? null : value });
+    upsert(S.channels, upd, 'key'); paintScope(key);
+    const r = route(); if (r.kind === 'channel' && r.key === key && !r.sub) renderInfoConversation('channel', key);
+  } catch (e) { toast(`Could not save the scope: ${e.message}`, true); }
+  const box = !onPhone() && document.querySelector('.compose-box input'); if (box) box.focus();
+}
+// the line under a channel's message box
+function sendWhere(key) {
+  const ch = S.channels.find((c) => c.key === key), sc = scopeOf(ch);
+  return `Sends over the radio \u00b7 ${scopeWords(sc.name)}${sc.src === 'auto' ? ` (set automatically from ${autoWhy(ch)})` : ''}`;
+}
+// redraw the button and that line in place, so a half-typed message stays
+function paintScope(key) {
+  const ch = S.channels.find((c) => c.key === key); if (!ch) return;
+  document.querySelectorAll('.scope-chip').forEach((b) => { if (b.dataset.key === key) b.replaceWith(scopeButton(ch)); });
+  document.querySelectorAll('.send-where').forEach((n) => { if (n.dataset.key === key) n.textContent = sendWhere(key); });
 }
 function scopeDialog(ch) {
   const cur = ch.flood_scope_override, def = (S.settings && S.settings.flood_scope) || '';
-  const input = el('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder: def ? `${def} (app default)` : 'e.g. my-region', 'aria-label': 'Region name', value: cur && cur !== '*' ? cur.replace(/^#/, '') : '' });
+  const input = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', placeholder: def ? `${def} (app default)` : 'e.g. my-region', 'aria-label': 'Region name', value: cur && cur !== '*' ? cur.replace(/^#/, '') : '' });
   let none = cur === '*';
   const chk = el('input', { type: 'checkbox', checked: none, onchange: (e) => { none = e.target.checked; input.disabled = none; } });
   input.disabled = none;
-  const body = el('div', {}, field('Region for messages you send in this channel', input, `Leave empty to use the app default (${def || 'no scope'}).`),
+  const body = el('div', {}, field('Region for messages you send in this channel', input, `Leave empty to use the app default (${def || 'no scope'}).`), regionChips(input),
     el('label', { class: 'fld' }, el('span', { class: 'row-inline' }, chk, el('span', { text: 'No scope for this channel (plain flood, even if the default has one)' }))));
   openDialog(`Scope of ${ch.name}`, body, 'Save', async (close) => {
-    const value = none ? '*' : input.value.trim().replace(/^#/, '');
-    const upd = await post(`/api/channels/${encodeURIComponent(ch.key)}/flood-scope-override`, { flood_scope_override: value });
-    upsert(S.channels, upd, 'key'); close(); renderLists();
-    const r = route(); if (r.kind === 'channel' && r.key === ch.key) { if (r.sub) render(); else openConversation('channel', ch.key); }
-    toast('Scope saved');
+    await saveChannelScope(ch, none ? '*' : input.value.trim().replace(/^#/, ''));
+    close();
   });
 }
 const scopeText = (ch) => { const sc = scopeOf(ch); return sc.name ? `Scope ${sc.name}` : 'No scope'; };
+const bareScope = (name) => (name || '').replace(/^#/, '');   // '' = no scope; region names are case-sensitive
+const scopeWords = (name) => (name ? `scope #${bareScope(name)}` : 'no scope');
+// a name that differs from this one only in capital letters, which makes it another region
+const caseTwin = (name) => knownScopes().find((n) => n !== name && n.toLowerCase() === name.toLowerCase());
+// the known names as taps that fill a text field (a phone offers no useful suggestion list)
+function regionChips(input) {
+  const names = knownScopes();
+  return names.length ? el('div', { class: 'chip-set region-chips', role: 'group', 'aria-label': 'Saved regions' },
+    names.map((n) => el('button', { type: 'button', class: 'fchip', text: `#${n}`, onclick: () => { if (!input.disabled) input.value = n; } }))) : null;
+}
+// region names this app already knows: the saved list, the default and what channels are set to
+function knownScopes() {
+  const names = [...((S.settings && S.settings.known_regions) || []), S.settings && S.settings.flood_scope,
+    ...S.channels.map((c) => (c.flood_scope_override === '*' ? '' : c.flood_scope_override))];
+  return [...new Set(names.map(bareScope).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
 // ---------- sending (goes out over the radio to everyone who can hear the channel / the contact) ----------
 const utf8Len = (t) => new TextEncoder().encode(t).length;
 function maxBytes(kind) { const n = (S.radio && S.radio.name) || ''; return kind === 'channel' ? 160 - utf8Len(n) - 2 : 160; }   // the radio adds "Name: " in channels
@@ -919,12 +1030,18 @@ function buildComposer(kind, key, title) {
   const send = el('button', { class: 'btn primary', type: 'button', text: 'Send', disabled: true });
   const count = el('span', { class: 'cnt' }), status = el('div', { class: 'note', style: 'margin-top:6px' });
   const limit = maxBytes(kind);
-  const sc = kind === 'channel' ? scopeOf(S.channels.find((c) => c.key === key)) : null;
-  const where = kind === 'channel' ? `Sends over the radio \u00b7 ${sc.name ? `scope ${sc.name}` : 'no scope'}` : 'Sends over the radio';
-  status.textContent = where;
+  const heardLimit = kind === 'channel' ? REPORTABLE_BYTES - utf8Len((S.radio && S.radio.name) || '') - 2 : limit;   // longer still sends
+  const longNote = el('div', { class: 'note warn long-note', role: 'status', hidden: true });
+  const where = () => (kind === 'channel' ? sendWhere(key) : 'Sends over the radio');
+  if (kind === 'channel') { status.classList.add('send-where'); status.dataset.key = key; }
+  status.textContent = where();
   const sync = () => {
     const n = utf8Len(input.value), over = n > limit;
-    count.textContent = `${n}/${limit}`; count.className = `cnt${over ? ' over' : ''}`;
+    const long = !over && n > heardLimit;
+    count.textContent = `${n}/${limit}`; count.className = `cnt${over ? ' over' : long ? ' warn' : ''}`;
+    longNote.hidden = !long;
+    const warning = long ? `Over ${heardLimit}: it will send, but the radio cannot report repeats, so no \u201cheard\u201d will show.` : '';
+    if (longNote.textContent !== warning) longNote.textContent = warning;   // read out once, not on every key
     send.disabled = !input.value.trim() || over || input.dataset.busy === '1';
   };
   const doSend = async () => {
@@ -932,7 +1049,7 @@ function buildComposer(kind, key, title) {
     input.dataset.busy = '1'; send.disabled = true; send.textContent = 'Sending…'; input[hold] = true;
     try {
       const m = kind === 'channel' ? await post('/api/messages/channel', { text, channel_key: key }) : await post('/api/messages/direct', { text, destination: key });
-      input.value = ''; status.textContent = where;   // the green Sent chip under the message confirms it
+      input.value = ''; status.textContent = where();   // the green Sent chip under the message confirms it
       onMessage(Object.assign({ outgoing: true }, m));
       [4000, 15000, 45000, 120000].forEach((t) => setTimeout(refreshSoon, t));
     } catch (e) { status.textContent = `Not sent: ${e.message}. Nothing went out; your text is still here.`; }
@@ -985,7 +1102,7 @@ function buildComposer(kind, key, title) {
   send.addEventListener('click', doSend);
   send.addEventListener('mousedown', (e) => { if (onPhone()) e.preventDefault(); });   // tapping Send leaves the keyboard up
   sync();
-  return el('div', { class: 'composer' }, el('div', { class: 'compose-box' }, ac, input, count, send), status);
+  return el('div', { class: 'composer' }, el('div', { class: 'compose-box' }, ac, input, count, send), longNote, status);
 }
 async function openConversation(kind, key) {
   const token = ++S.openToken;
@@ -995,7 +1112,7 @@ async function openConversation(kind, key) {
   const composer = C.sendEnabled ? buildComposer(kind, key, title) : el('div', { class: 'composer' },
     el('div', { class: 'compose-box' },
       el('input', { 'aria-label': `Message ${title}`, placeholder: 'Sending is switched off (Settings, Personal)', disabled: true })));
-  setMain(onPhone() ? PH.chatHead(kind, key, title) : head(kind === 'channel' ? el('div', { class: 'titlerow' }, el('h1', { text: title }), scopeTag(ch)) : title, kind === 'channel' ? null : 'Direct message'), el('div', { id: 'msgs', class: 'msgs', 'aria-live': 'polite' }, el('div', { class: 'note', text: 'Loading…' })), composer);
+  setMain(onPhone() ? PH.chatHead(kind, key, title) : head(kind === 'channel' ? el('div', { class: 'titlerow' }, el('h1', { text: title }), ch ? scopeButton(ch) : null) : title, kind === 'channel' ? null : 'Direct message'), el('div', { id: 'msgs', class: 'msgs', 'aria-live': 'polite' }, el('div', { class: 'note', text: 'Loading…' })), composer);
   renderInfoConversation(kind, key);
   if (kind === 'channel') loadChannelInfo(key, token);
   try {
@@ -1060,7 +1177,7 @@ function renderInfoConversation(kind, key) {
     mc ? el('div', { class: 'grid2' }, stat(num(mc.last_24h), 'LAST 24 HOURS'), stat(num(mc.last_1h), 'LAST HOUR'), stat(num(mc.last_7d), 'LAST 7 DAYS'), stat(num(mc.all_time), 'ALL TIME'))
        : el('div', { class: 'grid2' }, stat(num(info.day.filter((m) => m.received_at >= Date.now() / 1000 - 86400).length), 'LAST 24 HOURS'), stat(last ? ago(last).replace(' ago', '') : '-', 'SINCE LAST')),
     el('div', { style: 'display:flex;flex-direction:column;gap:8px' },
-      (() => { const sc = scopeOf(ch), row = kv('Scope', sc.name ? sc.name : 'None'); row.classList.add('scope-row'); row.append(el('button', { class: 'btn small', type: 'button', text: 'Change', onclick: () => scopeDialog(ch) }), el('small', { text: sc.src === 'this channel' ? 'set on this channel' : 'app default' })); return row; })(),
+      (() => { const sc = scopeOf(ch), row = kv('Scope', sc.name ? sc.name : 'None'); row.classList.add('scope-row'); row.append(el('button', { class: 'btn small', type: 'button', text: 'Change', onclick: (e) => openScopeMenu(e.currentTarget, ch.key) }), el('small', { text: sc.src === 'auto' ? `automatic, from ${autoWhy(ch)}` : sc.src === 'manual' ? 'picked by you' : sc.src === 'this channel' ? 'set on this channel' : 'app default' })); return row; })(),
       onPhone() ? el('div', { class: 'note', text: scopeTip(ch) }) : null,
       kv('Last message', last ? ago(last) : '-'), info.detail ? kv('People heard, all time', num(info.detail.unique_sender_count)) : null),
     el('div', {}, el('div', { class: 'lbl', text: 'MESSAGES PER HOUR, LAST 24 H' }), spark,
@@ -1488,7 +1605,7 @@ function renderRepeater(key) {
 // ---------- routing and live updates ----------
 // what the Settings page (settings.js) borrows from this file
 const settingsUi = () => ({ api: C.api, S, el, head, setMain, setInfo, get, post, del, putJson, toast, field, kv, openDialog, confirmBtn, short, dur, num, route, renderStatus, renderLists,
-  toggleFavorite, toggleMute, toggleBlock, blockedNames, blockedKeys, setHidden, getAllContacts, TYPE, ago, applyPersonal, reloadAll: refreshAll, setup: setupTools, autoReadings });
+  toggleFavorite, toggleMute, toggleBlock, blockedNames, blockedKeys, setHidden, getAllContacts, TYPE, ago, applyPersonal, reloadAll: refreshAll, setup: setupTools, autoReadings, regionChips, caseTwin });
 // automatic repeater readings (readings.js): a card on the Settings page and a switch on a repeater's page
 let readingsKit = null;
 const autoReadings = () => readingsKit || (readingsKit = window.meshAutoReadings({ S, el, field, get, post, putJson, toast, short, ago, hm, dateShort, renderLists }));
@@ -1575,7 +1692,7 @@ function alertsDialog() {
     el('div', { class: 'hint', text: C.mentionTerms.length ? `Alerts fire when a new message contains ${C.mentionTerms.join(' or ')}. They are kept per browser.` : 'No mention words are set (Settings, Personal), so no alerts fire.' }),
     el('label', { class: 'chk' }, sound, el('span', { text: 'Play a ding' }), el('button', { class: 'btn small', type: 'button', text: 'Test', style: 'margin-left:auto', onclick: () => { if (!ding()) toast('The browser has not allowed sound yet. Click anywhere on the page and try again.', true); } })),
     el('label', { class: 'chk' }, flash, el('span', { text: 'Flash the tab title while there is an unread mention' })),
-    el('label', { class: 'chk' }, notify, el('span', { text: 'Show a desktop notification' })), status);
+    onPhone() ? null : el('label', { class: 'chk' }, notify, el('span', { text: 'Show a desktop notification' })), onPhone() ? null : status);   // a phone has its own Phone alerts
   openDialog('Mention alerts', body, 'Done', async (close) => { close(); }, 'Close');
 }
 const BELL = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4s2-1.5 2-6.5"/><path d="M10 19.5a2.2 2.2 0 0 0 4 0"/>';
@@ -1676,7 +1793,7 @@ function onEvent(ev) {
     case 'message': onMessage(d.message || d); break;
     case 'contact': { const i = S.contacts.findIndex((c) => c.public_key === d.public_key); if (i >= 0) S.contacts[i] = d; else S.contacts.push(d); renderLists(); if (route().kind === 'nodes') renderNodes(); break; }
     case 'contact_deleted': S.contacts = S.contacts.filter((c) => c.public_key !== d.public_key); renderLists(); break;
-    case 'channel': { const i = S.channels.findIndex((c) => c.key === d.key); if (i >= 0) S.channels[i] = d; else S.channels.push(d); renderLists(); break; }
+    case 'channel': { const i = S.channels.findIndex((c) => c.key === d.key); if (i >= 0) S.channels[i] = d; else S.channels.push(d); renderLists(); paintScope(d.key); { const r = route(); if (r.kind === 'channel' && r.key === d.key && !r.sub) renderInfoConversation('channel', d.key); } break; }
     case 'channel_deleted': S.channels = S.channels.filter((c) => c.key !== d.key); renderLists(); break;
     case 'error': toast([d.message, d.details].filter(Boolean).join('. '), true); break;   // a problem the back end reports on its own
     case 'personal_settings': applyPersonal(d); break;
@@ -1739,8 +1856,8 @@ function measureScrollbar() {
 }
 // what the phone layout (phone.js) borrows from this file
 const refreshUnreads = () => get('/api/read-state/unreads').then((u) => { S.unreads = u; renderLists(); }).catch(() => { /* the minute timer tries again */ });
-const phoneUi = () => ({ C, S, el, $, store, route, go, get, short, ago, dateShort, hm, kv, colorFor, initial, TYPE, DM_STEP, unread, lastTime, contactByKey, chatLists, isBlocked, unreadMentions, refreshUnreads, channelMenuItems, dmMenuItems, nodeMenuItems, loginBadge,
-  radioWord, toggleFavorite, toggleMute, setHidden, addChannelDialog, addContactDialog, alertsDialog, alertPrefs, openCtx, closeCtx, setMain, setInfo, sigNode, scopeText, mentionsUnread, activeMentions, renderLists, renderNodes, renderInfoConversation,
+const phoneUi = () => ({ C, S, el, $, store, route, go, get, post, toast, short, ago, dateShort, hm, kv, colorFor, initial, TYPE, DM_STEP, unread, lastTime, contactByKey, chatLists, isBlocked, unreadMentions, refreshUnreads, channelMenuItems, dmMenuItems, nodeMenuItems, loginBadge,
+  radioWord, toggleFavorite, toggleMute, setHidden, addChannelDialog, addContactDialog, alertsDialog, alertPrefs, openCtx, closeCtx, setMain, setInfo, sigNode, scopeButton, mentionsUnread, activeMentions, renderLists, renderNodes, renderInfoConversation,
   loadChannelInfo, loadRadioUsage, routeDetail, drawToolOut, discoverTool, traceTool, copyContact, contactLink, routingDialog, catchUp, redrawAll: () => { renderStatus(); render(); }, SETTINGS: window.meshSettingsTabs || [] });
 async function start() {
   measureScrollbar(); buildShell();
@@ -1754,6 +1871,7 @@ async function start() {
     return;
   }
   renderStatus(); window.addEventListener('hashchange', render); connectWS(); render();
+  if (PH) PH.started();
   setupTools().offer();   // a new install gets the setup guide
   setInterval(() => { get('/api/health').then((h) => { S.health = h; renderStatus(); }).catch(() => {}); get('/api/read-state/unreads').then((u) => { S.unreads = u; renderLists(); }).catch(() => {}); }, 60000);
 }

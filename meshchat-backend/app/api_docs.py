@@ -52,6 +52,10 @@ API_TAGS_METADATA: list[dict[str, Any]] = [
         "description": "App settings, favorites, muted channels, block lists, and telemetry tracking.",
     },
     {
+        "name": "push",
+        "description": "Phone alerts (Web Push): switch one phone on or off, choose what alerts it, send a test.",
+    },
+    {
         "name": "statistics",
         "description": "Aggregated mesh, message, packet, channel, and contact statistics.",
     },

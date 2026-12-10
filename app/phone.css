@@ -39,6 +39,11 @@ body.phone .pback-text { overflow: hidden; text-overflow: ellipsis; white-space:
 body.phone .ptitle { flex: 1; min-width: 0; text-align: center; }
 body.phone .ptitle h1 { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.phone .ptitle .sub { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the scope button under a channel's name; the unseen margin around it makes it easy to tap */
+body.phone .ptitle .scope-sub { overflow: visible; }
+body.phone .scope-sub .scope-chip { font-size: 13px; padding: 3px 10px; max-width: 100%; }
+body.phone .scope-sub .scope-label { overflow: hidden; text-overflow: ellipsis; }
+body.phone .scope-sub .scope-chip::before { content: ''; position: absolute; inset: -8px -10px; }
 body.phone .pacts { display: flex; align-items: center; justify-content: flex-end; flex: none; min-width: 52px; gap: 4px; }
 body.phone .pib { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--accent); }
 
@@ -213,6 +218,14 @@ body.phone .mentions { padding: 4px 0 calc(16px + var(--sab)); }
 body.phone .mcard .mlink { padding-right: 0; }
 body.phone .mcard .mdis { position: static; margin-top: 8px; }
 
+/* Phone alerts: switches */
+body.phone .ptoggle { min-height: 52px; }
+body.phone .ptoggle input[type=checkbox] { appearance: none; -webkit-appearance: none; position: relative; width: 51px; height: 31px; flex: none; margin: 0; border: 0; border-radius: 16px; background: var(--edge); cursor: pointer; transition: background .15s ease; }
+body.phone .ptoggle input[type=checkbox]::after { content: ""; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform .15s ease; }
+body.phone .ptoggle input[type=checkbox]:checked { background: #2a9d5c; }
+body.phone .ptoggle input[type=checkbox]:checked::after { transform: translateX(20px); }
+body.phone .ptoggle input:disabled { opacity: .5; }
+
 /* menus and dialogs rise from the bottom */
 body.phone .ctx-scrim { position: fixed; inset: 0; z-index: 99; background: rgba(3,6,14,.55); }
 body.phone .ctx.sheet { left: 0; right: 0; bottom: 0; top: auto; max-width: none; max-height: 85vh; max-height: 85dvh; overflow-y: auto; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); border-radius: 18px 18px 0 0; background: var(--sheet); }
@@ -221,6 +234,9 @@ body.phone .ctx-text { padding: 2px 12px 10px; white-space: pre-line; overflow-w
 body.phone .ctx-head { padding: 8px 12px 4px; font-size: 13px; }
 body.phone .ctx-item { display: flex; align-items: center; min-height: 50px; padding: 8px 12px; font-size: 17px; }
 body.phone .ctx-item.sep { padding-top: 8px; border-radius: 0; }
+body.phone .ctx-item[role="menuitemradio"] { padding-left: 34px; }
+body.phone .ctx-item[aria-checked="true"]::before { left: 12px; }
+body.phone .ctx-head.sep { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 14px; }
 body.phone .ctx-cancel { justify-content: center; margin-top: 4px; border-top: 1px solid var(--edge); color: var(--accent); font-weight: 600; }
 body.phone .ctx-ask { font-size: 16px; }
 body.phone .ctx-btns .btn { flex: 1; min-height: 48px; }
@@ -279,6 +295,7 @@ body.phone .setup-device input { width: 22px; height: 22px; flex: none; margin: 
   body.phone .setup-steps i.on { background: var(--accent); }
   body.phone .signin-code { background: rgba(13,21,38,.06); }
   body.phone .compose-box .cnt { color: var(--dim); }
+  body.phone .compose-box .cnt.warn, body.phone .composer .long-note { color: var(--warn); }
   body.phone .compose-box .cnt.over, body.phone .conn-text.bad, body.phone .note.bad, body.phone .hint.bad, body.phone .dlg-err { color: var(--bad); }
   body.phone .btn { border-color: var(--edge); color: var(--text); }
   body.phone .btn.primary, body.phone .btn.go, body.phone .dock .btn { background: var(--accent); color: #ffffff; border-color: transparent; }
@@ -299,7 +316,11 @@ body.phone .setup-device input { width: 22px; height: 22px; flex: none; margin: 
   body.phone .mcard .mh span, body.phone .axis, body.phone .chart .axis, body.phone .sig small, body.phone small.when, body.phone .conn-text { color: var(--dim); }
   body.phone .conn-text.good, body.phone .lock.on { color: var(--good); }
   body.phone .mcard mark, body.phone .bub.ment mark { background: #ffe2c2; color: #5c3300; }
-  body.phone .scope-chip, body.phone .ac-tag { color: var(--accent); }
+  body.phone .ac-tag { color: var(--accent); }
+  body.phone .scope-tint { color: hsl(var(--sh) 75% 24%); background: hsl(var(--sh) 70% 45% / .15); }
+  body.phone .scope-none { color: #44536e; background: rgba(13,21,38,.07); }
+  body.phone .scope-mark { color: hsl(var(--sh, 215) 70% 34%); }
+  body.phone .scope-chip .scope-mark { color: inherit; }
   body.phone .dlg, body.phone .dlg-back .dlg { background: #ffffff; border-color: var(--line); }
   body.phone .err { background: #fdecec; border-color: #eba7a7; color: #8c1d1d; }
   body.phone .toast { background: #1a2338; color: #ffffff; }

@@ -1,4 +1,5 @@
 import logging
+import time
 from hashlib import sha256
 
 from fastapi import APIRouter, HTTPException
@@ -40,6 +41,17 @@ class ChannelFloodScopeOverrideRequest(BaseModel):
             "asymmetry vs. the send layer: here blank means 'inherit', so an explicit "
             "unscoped request must use '*'."
         )
+    )
+
+
+class ChannelSendScopeRequest(BaseModel):
+    scope: str | None = Field(
+        description=(
+            "The scope this channel sends with from now on, picked by the owner: null = back to "
+            "the channel setting; blank, '*' or '0' = no scope; any other value = that region. "
+            "It stays until it is changed or a newer received message with a saved region sets it."
+        ),
+        max_length=40,
     )
 
 
@@ -153,6 +165,27 @@ async def mark_channel_read(key: str) -> dict:
         raise HTTPException(status_code=500, detail="Failed to update read state")
 
     return {"status": "ok", "key": channel.key}
+
+
+@router.post("/{key}/send-scope", response_model=Channel)
+async def set_channel_send_scope(key: str, request: ChannelSendScopeRequest) -> Channel:
+    """Pick the scope this channel sends with (or go back to the channel setting)."""
+    channel = await ChannelRepository.get_by_key(key)
+    if not channel:
+        raise HTTPException(status_code=404, detail="Channel not found")
+
+    if request.scope is None:
+        await ChannelRepository.set_send_scope(channel.key, None, None, None, None)
+    else:
+        await ChannelRepository.set_send_scope(
+            channel.key, normalize_region_scope(request.scope), "manual", None, int(time.time())
+        )
+
+    refreshed = await ChannelRepository.get_by_key(channel.key)
+    if refreshed is None:
+        raise HTTPException(status_code=500, detail="Channel disappeared after update")
+    _broadcast_channel_update(refreshed)
+    return refreshed
 
 
 @router.post("/{key}/flood-scope-override", response_model=Channel)

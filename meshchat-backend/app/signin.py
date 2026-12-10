@@ -240,6 +240,20 @@ class SignInStore:
                 )
         return row is not None
 
+    def device_id(self, token: str | None) -> str:
+        """What may be kept elsewhere to recognise this signed-in device again."""
+        return _digest(token) if token else ""
+
+    def signed_in_devices(self) -> set[str]:
+        """The ids of the devices that are signed in now. Asking does not count as use."""
+        with self._open() as conn:
+            if conn is None:
+                return set()
+            rows = conn.execute(
+                "SELECT token_hash FROM sessions WHERE expires_at > ?", (int(time.time()),)
+            ).fetchall()
+        return {row[0] for row in rows}
+
     def end_session(self, token: str | None) -> None:
         with self._open() as conn:
             if conn is not None and token:

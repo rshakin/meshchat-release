@@ -65,6 +65,19 @@ RESEND_WINDOW_SECONDS = 30
 # Temp radio slot used by the router for channel sends
 WATCHDOG_TEMP_RADIO_SLOT = 0
 
+# The radio hands a heard packet to the computer only up to 173 bytes (companion firmware,
+# MAX_FRAME_SIZE 176). A repeat of a channel message stays within that only while "Name: text"
+# is at most this many bytes; past it no repeat can ever be recorded. The page uses the same number.
+CHANNEL_REPORTABLE_BYTES = 155
+
+
+def channel_repeats_reportable(text: str, sender_name: str | None) -> bool:
+    """Whether the radio can report repeats of a channel message stored as ``text``."""
+    # With no radio name the stored text lacks the ": " the radio still puts in front.
+    unstored = 0 if sender_name else 2
+    return len(text.encode("utf-8")) + unstored <= CHANNEL_REPORTABLE_BYTES
+
+
 _pending_outgoing_timestamp_reservations: dict[OutgoingReservationKey, set[int]] = {}
 _outgoing_timestamp_reservations_lock = asyncio.Lock()
 
@@ -138,6 +151,27 @@ async def release_outgoing_sender_timestamp(
         reserved.discard(sender_timestamp)
         if not reserved:
             _pending_outgoing_timestamp_reservations.pop(reservation_key, None)
+
+
+async def resolve_send_scope(
+    channel,
+    flood_scope_override: str | _ScopeUnset = SCOPE_UNSET,
+    *,
+    app_settings_repository=AppSettingsRepository,
+) -> str:
+    """The scope a channel send goes out with: '#name', or '' for no scope.
+
+    A scope given for this one send wins, then the scope the channel sends with (picked by the
+    owner or set from a received message), then the channel's own setting, then the app default.
+    """
+    if not isinstance(flood_scope_override, _ScopeUnset):
+        return normalize_region_scope(flood_scope_override)
+    if channel.send_scope is not None:
+        return normalize_region_scope(channel.send_scope)
+    if channel.flood_scope_override is not None:
+        return normalize_region_scope(channel.flood_scope_override)
+    settings = await app_settings_repository.get()
+    return normalize_region_scope(settings.flood_scope)
 
 
 async def send_channel_message_with_effective_scope(
@@ -781,6 +815,12 @@ async def _channel_echo_watchdog(
             return
         if msg.sender_timestamp is None:
             return
+        if not channel_repeats_reportable(msg.text, msg.sender_name):
+            logger.debug(
+                "Echo watchdog: message %d is too long for the radio to report repeats, skipping",
+                message_id,
+            )
+            return
 
         elapsed = int(_time.time()) - msg.sender_timestamp
         if elapsed > RESEND_WINDOW_SECONDS:
@@ -806,6 +846,9 @@ async def _channel_echo_watchdog(
 
         timestamp_bytes = msg.sender_timestamp.to_bytes(4, "little")
 
+        # The resend goes out with the scope the message used, not what the channel says now
+        used_scope = SCOPE_UNSET if msg.sent_scope is None else msg.sent_scope
+
         # Strip sender name prefix to get the raw text for the radio
         async with radio_manager.radio_operation("echo_watchdog_resend", blocking=False) as mc:
             radio_name = mc.self_info.get("name", "") if mc.self_info else ""
@@ -824,6 +867,7 @@ async def _channel_echo_watchdog(
                 radio_manager=radio_manager,
                 temp_radio_slot=WATCHDOG_TEMP_RADIO_SLOT,
                 error_broadcast_fn=error_broadcast_fn,
+                flood_scope_override=used_scope,
             )
             if result is not None and result.type != EventType.ERROR:
                 logger.info("Echo watchdog: resent message %d successfully", message_id)
@@ -880,6 +924,7 @@ async def send_channel_message_to_channel(
                 requested_timestamp=sent_at,
             )
             timestamp_bytes = sender_timestamp.to_bytes(4, "little")
+            sent_scope = await resolve_send_scope(channel, flood_scope_override)
             outgoing_message = await create_outgoing_channel_message(
                 conversation_key=channel_key_upper,
                 text=text_with_sender,
@@ -890,6 +935,7 @@ async def send_channel_message_to_channel(
                 channel_name=channel.name,
                 broadcast_fn=broadcast_fn,
                 broadcast=False,
+                sent_scope=sent_scope,
                 message_repository=message_repository,
             )
             if outgoing_message is None:
@@ -909,7 +955,7 @@ async def send_channel_message_to_channel(
                 radio_manager=radio_manager,
                 temp_radio_slot=temp_radio_slot,
                 error_broadcast_fn=error_broadcast_fn,
-                flood_scope_override=flood_scope_override,
+                flood_scope_override=sent_scope,
             )
 
             if result is None:
@@ -949,6 +995,7 @@ async def send_channel_message_to_channel(
         sender_name=radio_name or None,
         sender_key=our_public_key,
         channel_name=channel.name,
+        sent_scope=sent_scope,
         message_repository=message_repository,
     )
     broadcast_message(message=outgoing_message, broadcast_fn=broadcast_fn)

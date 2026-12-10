@@ -220,8 +220,8 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
         logger.info("Updating advert_interval to %d", interval)
         kwargs["advert_interval"] = interval
 
-    # Known regions for scope decoding. Normalize to user-facing form (no leading
-    # '#'), trim blanks, and dedupe case-insensitively while preserving order.
+    # Saved region names. Normalize to user-facing form (no leading '#'), trim blanks and
+    # drop exact repeats, keeping order. Capitals count: 'abc' and 'Abc' are different regions.
     known_regions_changed = False
     if update.known_regions is not None:
         cleaned_regions: list[str] = []
@@ -230,8 +230,8 @@ async def update_settings(update: AppSettingsUpdate) -> AppSettings:
             name = (raw_name or "").strip()
             if name.startswith("#"):
                 name = name[1:].strip()
-            if name and name.lower() not in seen_regions:
-                seen_regions.add(name.lower())
+            if name and name not in seen_regions:
+                seen_regions.add(name)
                 cleaned_regions.append(name)
         current = await AppSettingsRepository.get()
         known_regions_changed = cleaned_regions != current.known_regions

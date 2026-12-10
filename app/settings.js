@@ -14,7 +14,7 @@ const PRESETS = [
 const BANDWIDTHS = [7.8, 10.4, 15.6, 20.8, 31.25, 41.7, 62.5, 125, 250, 500];
 
 window.meshSettings = (ui, tabKey) => {
-  const { S, el, head, setMain, setInfo, get, post, del, putJson, toast, field, kv, openDialog, confirmBtn, short, dur, num, route, renderStatus, renderLists } = ui;
+  const { S, el, head, setMain, setInfo, get, post, del, putJson, toast, field, kv, openDialog, confirmBtn, short, dur, num, route, renderStatus, renderLists, regionChips, caseTwin } = ui;
   const tab = TABS.some(([k]) => k === tabKey) ? tabKey : 'connection';
   const token = S.openToken, stale = () => token !== S.openToken || route().kind !== 'settings';
   const body = el('div', { class: 'settings' });
@@ -70,8 +70,9 @@ window.meshSettings = (ui, tabKey) => {
     const known = ADVERT_CHOICES.some(([v]) => v === settings.advert_interval);
     const advert = el('select', { 'aria-label': 'Advert interval' }, options(known ? ADVERT_CHOICES : [...ADVERT_CHOICES, [settings.advert_interval, `Every ${Math.round(settings.advert_interval / 60)} min`]], settings.advert_interval));
     const bare = (v) => String(v || '').replace(/^#/, '');
-    const regionList = el('datalist', { id: 'knownRegions' });
-    const scope = el('input', { type: 'text', value: bare(settings.flood_scope), list: 'knownRegions', autocomplete: 'off', spellcheck: 'false', placeholder: 'No region', 'aria-label': 'Default flood scope' });
+    const scope = el('input', { type: 'text', value: bare(settings.flood_scope), autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', placeholder: 'No region', 'aria-label': 'Default flood scope' });
+    const scopeChips = el('div');
+    S.settings = settings;   // fresh from the server: the saved names may have changed on another device
 
     const err = el('div', { class: 'dlg-err', role: 'alert' });
     const save = el('button', { class: 'btn primary', type: 'submit', text: 'Save' });
@@ -120,32 +121,43 @@ window.meshSettings = (ui, tabKey) => {
     card('Location', el('div', { class: 'set-pair' }, field('Latitude', lat), field('Longitude', lon)),
       el('label', { class: 'chk' }, share, el('span', { text: 'Share this location in adverts' }))),
     card('Mesh', field('Send an advert', advert, 'How often this radio announces itself. The shortest is every hour.'),
-      field('Default flood scope (region)', scope, 'Region your messages are tagged with, unless a channel sets its own. Empty for none.'), regionList),
+      field('Default flood scope (region)', scope, 'Region your messages are tagged with, unless a channel sets its own. Empty for none.'), scopeChips),
     err, el('div', { class: 'dlg-btns' }, save));
 
-    // known regions save on their own, so adding one does not lose what is typed above
+    // saved regions save on their own, so adding one does not lose what is typed above
     const regions = el('div', { class: 'set-list' }), found = el('div', { class: 'set-list' });
     const have = () => S.settings.known_regions || [];
-    const has = (n) => have().some((x) => x.toLowerCase() === n.toLowerCase());
-    async function setRegions(list) {
-      try { S.settings = await putJson('/api/settings', { known_regions: list }, 'PATCH'); drawRegions(); }
-      catch (e) { toast(`Could not change the regions: ${e.message}`, true); }
+    const has = (n) => have().includes(n);
+    // the list is read again first, so a change made on another device is not undone
+    async function setRegions(change) {
+      try { S.settings = await get('/api/settings'); S.settings = await putJson('/api/settings', { known_regions: change(have()) }, 'PATCH'); drawRegions(); return true; }
+      catch (e) { toast(`Could not change the regions: ${e.message}`, true); return false; }
+    }
+    async function saveRegion(n, done) {
+      try { S.settings = await get('/api/settings'); } catch (e) { /* checked against what this page has */ }
+      if (has(n)) { toast(`${n} is already saved`); if (done) done(); return; }
+      const add = async () => { if (await setRegions((list) => [...list, n]) && done) done(); };
+      const twin = caseTwin(n);
+      if (!twin) { await add(); return; }
+      openDialog('Only the capital letters differ', note(`\u201c${n}\u201d and \u201c${twin}\u201d are two different regions: a repeater that carries one does not carry the other.`),
+        `Save \u201c${n}\u201d anyway`, async (close) => { close(); await add(); });
     }
     let heard = null;
     function drawRegions() {
-      regions.textContent = ''; regionList.textContent = '';
-      have().forEach((n) => { regionList.append(el('option', { value: n })); regions.append(itemRow(n, button('Remove', () => setRegions(have().filter((x) => x !== n)), 'small'))); });
-      if (!have().length) regions.append(note('No regions yet.'));
+      regions.textContent = ''; scopeChips.textContent = '';
+      const chips = regionChips(scope); if (chips) scopeChips.append(chips);
+      have().forEach((n) => regions.append(itemRow(n, button('Remove', () => setRegions((list) => list.filter((x) => x !== n)), 'small'))));
+      if (!have().length) regions.append(note('No saved regions yet.'));
       found.textContent = '';
       if (!heard) return;
       const asked = heard.repeaters_queried;
       found.append(note(asked
         ? `${heard.repeaters_answered} of ${asked} repeater${asked === 1 ? '' : 's'} heard directly answered.${heard.regions.length ? '' : ' No region names came back.'}`
         : 'Your radio has not heard any repeater directly in the last 30 days, so there is nobody to ask. You can still add a region by name.'));
-      heard.regions.forEach((n) => found.append(itemRow(n, has(n) ? el('span', { class: 'note', text: 'in your list' }) : button('Add', () => setRegions([...have(), n]), 'small'))));
+      heard.regions.forEach((n) => found.append(itemRow(n, has(n) ? el('span', { class: 'note', text: 'in your list' }) : button('Add', () => saveRegion(n), 'small'))));
     }
-    const newRegion = el('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', maxlength: 30, placeholder: 'Region name', 'aria-label': 'New region name' });
-    const addRegion = el('form', { class: 'set-row', onsubmit: (e) => { e.preventDefault(); const n = bare(newRegion.value.trim()); if (n && !has(n)) setRegions([...have(), n]); newRegion.value = ''; } }, newRegion, el('button', { class: 'btn small', type: 'submit', text: 'Add' }));
+    const newRegion = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: 30, placeholder: 'Region name', 'aria-label': 'New region name' });
+    const addRegion = el('form', { class: 'set-row', onsubmit: (e) => { e.preventDefault(); const n = bare(newRegion.value.trim()); if (n) saveRegion(n, () => { newRegion.value = ''; }); } }, newRegion, el('button', { class: 'btn small', type: 'submit', text: 'Add' }));
     const ask = button('Ask nearby repeaters', async () => {
       found.textContent = ''; found.append(note('Asking the repeaters your radio hears directly… this can take a minute.'));
       try { heard = await post('/api/radio/discover-regions', {}); } catch (e) { heard = null; toast(`Could not ask the repeaters: ${e.message}`, true); }
@@ -153,7 +165,7 @@ window.meshSettings = (ui, tabKey) => {
     });
     drawRegions();
     body.textContent = '';
-    body.append(form, card('Known regions', note('Used to name the region on messages you receive.'), regions, addRegion, el('div', { class: 'rowbtns' }, ask), found), blockedCard());
+    body.append(form, card('Saved regions', note('Offered when you choose a scope, and used to name the region on messages you receive. Capital letters count.'), regions, addRegion, el('div', { class: 'rowbtns' }, ask), found), blockedCard());
   }
 
   // ---------- contacts: the list kept on the server ----------

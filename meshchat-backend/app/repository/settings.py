@@ -245,6 +245,27 @@ class AppSettingsRepository:
                 pass
 
     @staticmethod
+    async def get_vapid_keys() -> tuple[str, str]:
+        """The key pair for phone alerts (private, public). Not part of ``AppSettings``."""
+        async with db.readonly() as conn:
+            async with conn.execute(
+                "SELECT vapid_private_key, vapid_public_key FROM app_settings WHERE id = 1"
+            ) as cursor:
+                row = await cursor.fetchone()
+        if row and row["vapid_private_key"] and row["vapid_public_key"]:
+            return row["vapid_private_key"], row["vapid_public_key"]
+        return "", ""
+
+    @staticmethod
+    async def set_vapid_keys(private_key: str, public_key: str) -> None:
+        async with db.tx() as conn:
+            async with conn.execute(
+                "UPDATE app_settings SET vapid_private_key = ?, vapid_public_key = ? WHERE id = 1",
+                (private_key, public_key),
+            ):
+                pass
+
+    @staticmethod
     async def get() -> AppSettings:
         """Get the current app settings.
 

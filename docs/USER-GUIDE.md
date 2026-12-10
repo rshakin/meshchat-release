@@ -67,8 +67,19 @@ your local mesh. Follow the radio rules where you live.
 - Choose a channel or a person in the sidebar, type, and press Enter. Sending goes out over the radio.
 - Messages are short. The counter shows the room left: 160 bytes for a direct message, a little less in a channel
   because your radio's name travels with the text.
+- A channel message close to that room still sends, but the radio cannot report who repeated it. The counter says so
+  while you type, and the sent message shows **repeats not shown**.
 - **Sent** turns into **✓ Sent** when a repeat of your channel message is heard, with how many times. A direct message
   turns into **✓ Delivered** when the other side confirms it, with the number of hops when known.
+- The scope button next to a channel's name shows the region scope the next message goes out with, and keeps it
+  for every message after, on every device. Each region has its own colour and shape, the same everywhere
+  (button, menu, message labels). When a message arrives in the channel with a region from your saved list, the
+  button switches to it and says **auto**; hover it to see which message it came from. A scope you pick yourself
+  wins until a newer message with a saved region arrives. Messages with no scope, or a region you have not
+  saved, change nothing. "Channel setting" in the menu drops your pick and uses the channel's own setting again.
+  A message sent with another scope than the channel setting shows its scope. Region names are case-sensitive.
+- Save the region names you use under Settings, Radio, **Saved regions**. They are offered wherever you choose a
+  scope, on every device. Removing one changes no channel and no past message.
 - In a channel, type `@` to mention someone. Click a sender's name to block that name or key (unblock under
   Settings, Radio).
 - Add a channel with the **+** next to Channels: a public hashtag channel, a private channel with a key, or an invite
@@ -115,7 +126,27 @@ Phones get their own layout with the tabs Chats, Unread and Radio. Swipe a chat 
 "Add to Home Screen" in the browser to open MeshChat like an app.
 
 Your settings, favorites, read marks and hidden channels are kept on the server, so every browser and phone shows the
-same. Alert choices belong to each browser.
+same. The sound and tab title choices belong to each browser.
+
+### Phone alerts
+A phone can show a notification for new messages while MeshChat is closed. It is off until you switch it on, on each
+phone: **Radio, Phone alerts**.
+
+What it needs:
+
+- MeshChat on an **https address** that the phone trusts. Put your own reverse proxy with a certificate in front of it
+  (see [Install with Docker](INSTALL-DOCKER.md)).
+- On an iPhone: iOS 16.4 or newer, and MeshChat opened from its Home Screen icon (in Safari: Share, Add to Home Screen).
+- Internet access for the server, to the phone maker's push service (Apple: `*.push.apple.com`).
+
+Choose direct messages and messages that mention you (both on at first) and, if wanted, every channel message. Muted
+channels and blocked senders never alert, hidden channels only for a mention, and one phone gets at most 20 alerts a
+minute. **Send a test alert** shows whether they arrive.
+
+An alert carries the sender and the message through that push service, encrypted so that only your phone can read it.
+With a sign-in password on, only phones that are signed in get alerts: signing a phone out, or its sign-in running out,
+stops them until you sign in on it again. **With sign-in off, anyone who can reach MeshChat can switch on alerts for
+their own phone**; the screen shows how many devices have them.
 
 ## Sign-in password
 
@@ -165,14 +196,14 @@ Contact export is a separate file with names, keys and positions. It has no mess
 - One radio per MeshChat, over your network or USB. Bluetooth can only be set in the server settings and has not been
   tried.
 - One shared password; no user accounts.
-- No phone notifications. Desktop notifications need https; on plain http you get the sound and the tab title.
+- Phone alerts and desktop notifications need https; on plain http you get the sound and the tab title.
 - No built-in map.
 - Automatic repeater readings: 8 repeaters at most, and no more often than once an hour.
 - Room servers are listed and can be added, but there is no screen for using them. Sensors cannot be added.
 - No bots, MQTT or webhooks. Rebooting or disconnecting the radio is not offered.
 - MeshChat shows the messages it received; it cannot fetch older history from the mesh.
 - The page is in English only.
-- This is a young project (version 1.1.15). Keep backups.
+- This is a young project (version 1.1.16). Keep backups.
 
 ## License and credits
 

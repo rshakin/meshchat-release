@@ -14,7 +14,7 @@ FROM python:3.14-slim
 # the release check keeps this number in step with meshchat-backend/pyproject.toml
 LABEL org.opencontainers.image.title="MeshChat" \
     org.opencontainers.image.description="Web page for a MeshCore radio; not related to other projects called MeshChat, such as Reticulum MeshChat" \
-    org.opencontainers.image.version="1.1.15" \
+    org.opencontainers.image.version="1.1.16" \
     org.opencontainers.image.licenses="MIT"
 
 ARG COMMIT_HASH=unknown

@@ -4,7 +4,7 @@ One container serves the web page and talks to your MeshCore radio. You set the 
 
 This MeshChat is not related to other projects called MeshChat, such as Reticulum MeshChat.
 
-These instructions are for MeshChat version 1.1.15. **Settings → Status and actions** shows the version you run.
+These instructions are for MeshChat version 1.1.16. **Settings → Status and actions** shows the version you run.
 
 ## What you need
 - A 64-bit Linux computer that stays on. ARM boards, such as a Raspberry Pi, are untested.
@@ -77,6 +77,10 @@ A new install opens a setup guide. The user guide describes it under [First setu
 | `5000` on a network radio | MeshChat connects out to it; nothing to open on the server |
 
 For https, put your own reverse proxy in front. It must pass on WebSockets and the `Host` header (or send `X-Forwarded-Host`).
+
+[Phone alerts](USER-GUIDE.md#phone-alerts) need that https address, and the server must be able to reach the phone
+maker's push service on the internet. If a test alert is refused with `BadJwtToken`, add
+`MESHCORE_VAPID_SUBJECT: "mailto:you@example.com"` (an address of your own) under `environment` in the compose file.
 
 ## Backup and restore
 What a backup holds, when one is made and how to restore it in the page are in the user guide under [Backup and restore](USER-GUIDE.md#backup-and-restore). This part is what you do on the server.

@@ -10,6 +10,10 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
+# The database library's debug messages carry the values being stored (keys among them): never logged,
+# whatever log level the server runs at.
+logging.getLogger("aiosqlite").setLevel(logging.INFO)
+
 SCHEMA_TABLES = """
 CREATE TABLE IF NOT EXISTS contacts (
     public_key TEXT PRIMARY KEY,
@@ -148,6 +152,7 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
     created_at INTEGER NOT NULL,
     last_success_at INTEGER,
     failure_count INTEGER DEFAULT 0,
+    prefs TEXT NOT NULL DEFAULT '{}',
     UNIQUE(endpoint)
 );
 """

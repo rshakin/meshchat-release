@@ -53,6 +53,7 @@ class MessageRepository:
         sender_key: str | None = None,
         transport_code: int | None = None,
         region: str | None = None,
+        sent_scope: str | None = None,
     ) -> int | None:
         """Create a message, returning the ID or None if duplicate.
 
@@ -83,8 +84,9 @@ class MessageRepository:
                 """
                 INSERT OR IGNORE INTO messages (type, conversation_key, text, sender_timestamp,
                                                 received_at, paths, txt_type, signature, outgoing,
-                                                sender_name, sender_key, transport_code, region)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                                sender_name, sender_key, transport_code, region,
+                                                sent_scope)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     msg_type,
@@ -100,6 +102,7 @@ class MessageRepository:
                     normalized_sender_key,
                     transport_code,
                     region,
+                    sent_scope,
                 ),
             ) as cursor:
                 rowcount = cursor.rowcount
@@ -351,6 +354,7 @@ class MessageRepository:
         transport_code = None
         region = None
         delivery_hops = None
+        sent_scope = None
         if hasattr(row, "keys"):
             row_keys = row.keys()
             if "packet_id" in row_keys:
@@ -361,6 +365,8 @@ class MessageRepository:
                 region = row["region"]
             if "delivery_hops" in row_keys:
                 delivery_hops = row["delivery_hops"]
+            if "sent_scope" in row_keys:
+                sent_scope = row["sent_scope"]
 
         return Message(
             id=row["id"],
@@ -376,6 +382,7 @@ class MessageRepository:
             outgoing=bool(row["outgoing"]),
             acked=row["acked"],
             delivery_hops=delivery_hops,
+            sent_scope=sent_scope,
             sender_name=row["sender_name"],
             packet_id=packet_id,
             transport_code=transport_code,
@@ -579,10 +586,13 @@ class MessageRepository:
     async def set_transport_scope(
         message_id: int, transport_code: int | None, region: str | None
     ) -> None:
-        """Set the resolved transport code / region on a stored message."""
+        """Set the transport code on a stored message, and its region name if it has none yet.
+
+        A name already there stays: taking a region off the saved list must not change past messages.
+        """
         async with db.tx() as conn:
             async with conn.execute(
-                "UPDATE messages SET transport_code = ?, region = ? WHERE id = ?",
+                "UPDATE messages SET transport_code = ?, region = COALESCE(region, ?) WHERE id = ?",
                 (transport_code, region, message_id),
             ):
                 pass

@@ -82,7 +82,7 @@ window.meshPhone = (ui) => {
   }
 
   // ---------- headers ----------
-  const PARENT = { channel: '#/chats', dm: '#/chats', mentions: '#/chats', nodes: '#/nodes', repeater: '#/nodes', settings: '#/radio' };   // the list of nodes itself goes back to Chats
+  const PARENT = { channel: '#/chats', dm: '#/chats', mentions: '#/chats', nodes: '#/nodes', repeater: '#/nodes', settings: '#/radio', radio: '#/radio' };   // the list of nodes itself goes back to Chats
   function labelFor(hash) {
     const r = parts(hash);
     if (r.kind === 'chats') return 'Chats';
@@ -109,7 +109,7 @@ window.meshPhone = (ui) => {
   const large = (title, ...actions) => el('div', { class: 'head plarge' }, el('h1', { text: title }), ...actions);
   function chatHead(kind, key, title) {
     const ch = kind === 'channel' ? S.channels.find((c) => c.key === key) : null, ct = kind === 'dm' ? ui.contactByKey(key) : null;
-    const sub = ch ? `${ui.scopeText(ch)}${ch.muted ? ' · muted' : ''}` : ct && ct.last_seen ? `Direct message · heard ${ui.ago(ct.last_seen)}` : kind === 'dm' ? 'Direct message' : '';
+    const sub = ch ? el('div', { class: 'sub scope-sub' }, ui.scopeButton(ch), ch.muted ? ' · muted' : null) : ct && ct.last_seen ? `Direct message · heard ${ui.ago(ct.last_seen)}` : kind === 'dm' ? 'Direct message' : '';
     const href = kind === 'channel' ? `#/channel/${key}/info` : `#/nodes/${key}`;
     return head(title, sub, [kind === 'channel' || ct ? el('a', { class: 'pib', href, 'aria-label': 'Details' }, icon('info')) : null]);
   }
@@ -349,7 +349,7 @@ window.meshPhone = (ui) => {
     const subs = { radio: cfg && cfg.radio ? `${cfg.radio.freq} MHz · ${cfg.tx_power} dBm` : '',
       repeaters: [auto ? `${auto} read automatically` : '', logins ? `${logins} saved login${logins === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') };
     const labels = { radio: 'Radio settings', repeaters: 'My repeaters' };
-    const alerts = ui.alertPrefs();
+    const ding = ui.alertPrefs();
     body.textContent = '';
     body.append(
       el('div', { class: 'pstatus' }, el('div', { class: 'pstatus-head' }, el('span', { class: `dot ${state[1]}`, 'aria-hidden': 'true' }), el('b', { text: (cfg && cfg.name) || 'Radio' }), el('span', { class: `conn-text ${state[1]}`, text: state[0] })),
@@ -359,7 +359,8 @@ window.meshPhone = (ui) => {
           stat('ON RADIO', S.radioKeys ? `${S.radioKeys.size} nodes` : '-'))),
       el('div', { class: 'plist' }, ui.SETTINGS.map(([k, l]) => section(k, labels[k] || l, subs[k]))),
       el('div', { class: 'plist' },
-        el('button', { class: 'pli', type: 'button', onclick: ui.alertsDialog }, el('span', { class: 'grow' }, el('span', { text: 'Mention alerts' }), el('small', { text: alerts.sound ? 'Sound on, while MeshChat is open' : 'Sound off' })), icon('next', 17)),
+        alerts ? el('a', { class: 'pli', href: '#/radio/alerts' }, el('span', { class: 'grow' }, el('span', { text: 'Phone alerts' }), el('small', { text: alerts.summary() })), icon('next', 17)) : null,
+        el('button', { class: 'pli', type: 'button', onclick: ui.alertsDialog }, el('span', { class: 'grow' }, el('span', { text: 'Mention sound' }), el('small', { text: ding.sound ? 'On, while MeshChat is open' : 'Off' })), icon('next', 17)),
         el('div', { class: 'pli' }, el('span', { class: 'grow', text: 'Appearance' }), el('span', { class: 'val', text: 'Follows the iPhone' }))));
   }
   function radio() {
@@ -376,6 +377,7 @@ window.meshPhone = (ui) => {
   // the screens only a phone has; true = drawn here, app.js has nothing more to do
   function render(r) {
     if (!r.kind || r.kind === 'chats') { S.openToken++; ui.setMain(); ui.setInfo(); badges(); return true; }
+    if (r.kind === 'radio' && r.key === 'alerts' && alerts) { alerts.screen(); return true; }
     if (r.kind === 'unread') { S.openToken++; unreadScreen(); ui.refreshUnreads(); return true; }
     if (r.kind === 'radio') { S.openToken++; radio(); ui.loadRadioUsage(); return true; }
     if (r.kind === 'channel' && r.key && r.sub === 'info') { channelInfo(r.key); return true; }
@@ -439,8 +441,11 @@ window.meshPhone = (ui) => {
   window.addEventListener('pageshow', (e) => { if (e.persisted && on()) ui.catchUp(true); });
   window.addEventListener('online', () => { if (on()) ui.catchUp(true); });
 
-  media.addEventListener('change', () => { ui.closeCtx(); apply(); ui.redrawAll(); if (on()) loadPreviews(); });
+  media.addEventListener('change', () => { ui.closeCtx(); apply(); ui.redrawAll(); if (on()) { loadPreviews(); started(); } });
+  // phone alerts (alerts.js); made after the headers above, which its screen uses
+  const alerts = window.meshAlerts ? window.meshAlerts(Object.assign({ head }, ui)) : null;
+  function started() { if (on() && alerts) alerts.sync(); }
 
-  return { on, apply, screen, render, renderLists, head, chatHead, menuBtn, iconBtn, icon, nodeInfo, channelActions, status, loadPreviews, noteMessage, blockChanged, leave };
+  return { on, apply, started, screen, render, renderLists, head, chatHead, menuBtn, iconBtn, icon, nodeInfo, channelActions, status, loadPreviews, noteMessage, blockChanged, leave };
 };
 })();

@@ -199,6 +199,8 @@ button.nodes-group:hover { color: var(--accent); }
 /* composer */
 .compose-box .cnt { align-self: center; font-size: 11px; color: #8396b3; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .compose-box .cnt.over { color: #ff7b7b; font-weight: 600; }
+.compose-box .cnt.warn { color: var(--warn); font-weight: 600; }
+.composer .long-note { margin-top: 6px; text-align: right; }
 .btn.primary { background: var(--accent); color: #07111f; border-color: transparent; font-weight: 600; }
 .btn.primary:disabled { opacity: .45; cursor: not-allowed; }
 
@@ -250,9 +252,18 @@ body.info-off .info { display: none; }
 /* scope tag beside the channel name */
 .titlerow { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .titlerow h1 { margin: 0; }
-.scope-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 13px; font-weight: 600; color: #7fdcff; background: rgba(127,220,255,.12); padding: 4px 10px; border-radius: 7px; cursor: default; }
-.scope-chip.none { color: #9fb0c8; background: rgba(255,255,255,.07); font-weight: 500; }
+.scope-chip { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: 13px; font-weight: 600; color: #7fdcff; background: rgba(127,220,255,.12); padding: 4px 10px; border-radius: 7px; border: 0; font-family: inherit; line-height: 1.4; cursor: pointer; }
+/* a scope's colour comes from its name (--sh = hue), the same in the button, the menu and the message chips */
+.scope-tint { color: hsl(var(--sh) 90% 80%); background: hsl(var(--sh) 70% 55% / .17); }
+.scope-none { color: #9fb0c8; background: rgba(255,255,255,.07); }
+.scope-mark { display: inline-block; font-size: 11px; line-height: 1; margin-right: 6px; color: hsl(var(--sh, 215) 90% 72%); }
+.scope-chip .scope-mark { margin-right: 0; color: inherit; }
+.scope-chip .scope-auto { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 5px; border-radius: 5px; border: 1px solid currentColor; }
+.chip.scopechip { font-weight: 600; }
+.ctx-item .scope-mark { margin-right: 8px; }
+.scope-chip .caret { font-size: 11px; opacity: .75; }
 .scope-chip:hover::after, .scope-chip:focus-visible::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 8px); z-index: 30; white-space: pre; padding: 8px 11px; border-radius: 8px; background: #1b2640; color: #eaf1fb; border: 1px solid rgba(255,255,255,.16); font-size: 12px; font-weight: 400; line-height: 1.4; box-shadow: 0 6px 18px rgba(0,0,0,.45); pointer-events: none; }
+.scope-chip[aria-expanded="true"]::after { content: none; }   /* the open menu replaces the tip; must stay after the rule above */
 
 /* @name autocomplete */
 .compose-box { position: relative; }
@@ -322,8 +333,13 @@ body.info-off .info { display: none; }
 .panel-head .panel-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .panel-head .lock { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; }
 .panel-menu { flex: none; font-size: 18px; line-height: 1; }
-.ctx { max-width: min(300px, calc(100vw - 16px)); }
+.ctx { max-width: min(300px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; }
+.region-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
 .ctx-head { padding: 7px 10px 5px; font-size: 12px; color: var(--dim); }
+.ctx-head.sep { border-top: 1px solid rgba(255,255,255,.12); margin-top: 4px; padding-top: 10px; }
+.ctx-item[role="menuitemradio"] { position: relative; padding-left: 28px; }
+.ctx-item[aria-checked="true"] { font-weight: 700; }
+.ctx-item[aria-checked="true"]::before { content: '\2713'; position: absolute; left: 10px; }
 .ctx-item.sep { border-top: 1px solid rgba(255,255,255,.12); border-radius: 0 0 7px 7px; margin-top: 4px; padding-top: 10px; }
 .bell-btn { width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--accent); padding: 0; margin-right: 2px; display: inline-flex; align-items: center; justify-content: center; }
 .bell-btn.off { color: var(--dim); }

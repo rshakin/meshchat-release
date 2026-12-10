@@ -4,7 +4,7 @@
 services:
   meshchat:
     build: ${MESHCHAT_SOURCE:?set MESHCHAT_SOURCE in .env to the folder holding the MeshChat source}
-    image: meshchat:1.1.15
+    image: meshchat:1.1.16
     restart: unless-stopped
     ports:
       - "${MESHCHAT_PORT:-8000}:8000"

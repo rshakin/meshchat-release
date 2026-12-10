@@ -6,6 +6,24 @@ from app.models import Channel
 
 class ChannelRepository:
     @staticmethod
+    def _row_to_channel(row) -> Channel:
+        return Channel(
+            key=row["key"],
+            name=row["name"],
+            is_hashtag=bool(row["is_hashtag"]),
+            on_radio=bool(row["on_radio"]),
+            flood_scope_override=row["flood_scope_override"],
+            send_scope=row["send_scope"],
+            send_scope_source=row["send_scope_source"],
+            send_scope_from=row["send_scope_from"],
+            send_scope_at=row["send_scope_at"],
+            path_hash_mode_override=row["path_hash_mode_override"],
+            last_read_at=row["last_read_at"],
+            favorite=bool(row["favorite"]),
+            muted=bool(row["muted"]),
+        )
+
+    @staticmethod
     async def upsert(key: str, name: str, is_hashtag: bool = False, on_radio: bool = False) -> None:
         """Upsert a channel. Key is 32-char hex string."""
         async with db.tx() as conn:
@@ -28,7 +46,7 @@ class ChannelRepository:
         async with db.readonly() as conn:
             async with conn.execute(
                 """
-                SELECT key, name, is_hashtag, on_radio, flood_scope_override, path_hash_mode_override, last_read_at, favorite, muted
+                SELECT key, name, is_hashtag, on_radio, flood_scope_override, send_scope, send_scope_source, send_scope_from, send_scope_at, path_hash_mode_override, last_read_at, favorite, muted
                 FROM channels
                 WHERE key = ?
                 """,
@@ -36,17 +54,7 @@ class ChannelRepository:
             ) as cursor:
                 row = await cursor.fetchone()
         if row:
-            return Channel(
-                key=row["key"],
-                name=row["name"],
-                is_hashtag=bool(row["is_hashtag"]),
-                on_radio=bool(row["on_radio"]),
-                flood_scope_override=row["flood_scope_override"],
-                path_hash_mode_override=row["path_hash_mode_override"],
-                last_read_at=row["last_read_at"],
-                favorite=bool(row["favorite"]),
-                muted=bool(row["muted"]),
-            )
+            return ChannelRepository._row_to_channel(row)
         return None
 
     @staticmethod
@@ -54,26 +62,13 @@ class ChannelRepository:
         async with db.readonly() as conn:
             async with conn.execute(
                 """
-                SELECT key, name, is_hashtag, on_radio, flood_scope_override, path_hash_mode_override, last_read_at, favorite, muted
+                SELECT key, name, is_hashtag, on_radio, flood_scope_override, send_scope, send_scope_source, send_scope_from, send_scope_at, path_hash_mode_override, last_read_at, favorite, muted
                 FROM channels
                 ORDER BY name
                 """
             ) as cursor:
                 rows = await cursor.fetchall()
-        return [
-            Channel(
-                key=row["key"],
-                name=row["name"],
-                is_hashtag=bool(row["is_hashtag"]),
-                on_radio=bool(row["on_radio"]),
-                flood_scope_override=row["flood_scope_override"],
-                path_hash_mode_override=row["path_hash_mode_override"],
-                last_read_at=row["last_read_at"],
-                favorite=bool(row["favorite"]),
-                muted=bool(row["muted"]),
-            )
-            for row in rows
-        ]
+        return [ChannelRepository._row_to_channel(row) for row in rows]
 
     @staticmethod
     async def set_favorite(key: str, value: bool) -> bool:
@@ -129,6 +124,20 @@ class ChannelRepository:
             async with conn.execute(
                 "UPDATE channels SET flood_scope_override = ? WHERE key = ?",
                 (flood_scope_override, key.upper()),
+            ) as cursor:
+                rowcount = cursor.rowcount
+        return rowcount > 0
+
+    @staticmethod
+    async def set_send_scope(
+        key: str, scope: str | None, source: str | None, sender: str | None, at: int | None
+    ) -> bool:
+        """Set the scope a channel sends with ('' = none, '#name' = a region), or clear it (None)."""
+        async with db.tx() as conn:
+            async with conn.execute(
+                "UPDATE channels SET send_scope = ?, send_scope_source = ?, send_scope_from = ?, "
+                "send_scope_at = ? WHERE key = ?",
+                (scope, source, sender, at, key.upper()),
             ) as cursor:
                 rowcount = cursor.rowcount
         return rowcount > 0

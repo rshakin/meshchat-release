@@ -4,7 +4,14 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from app.models import Message, MessagePath
-from app.repository import ContactRepository, MessageRepository, RawPacketRepository
+from app.region_scope import normalize_region_scope
+from app.repository import (
+    AppSettingsRepository,
+    ChannelRepository,
+    ContactRepository,
+    MessageRepository,
+    RawPacketRepository,
+)
 
 if TYPE_CHECKING:
     from app.decoder import DecryptedDirectMessage
@@ -71,6 +78,7 @@ def build_message_model(
     packet_id: int | None = None,
     transport_code: int | None = None,
     region: str | None = None,
+    sent_scope: str | None = None,
 ) -> Message:
     """Build a Message model with the canonical backend payload shape."""
     return Message(
@@ -91,6 +99,7 @@ def build_message_model(
         packet_id=packet_id,
         transport_code=transport_code,
         region=region,
+        sent_scope=sent_scope,
     )
 
 
@@ -121,6 +130,7 @@ async def build_stored_outgoing_channel_message(
     sender_name: str | None,
     sender_key: str | None,
     channel_name: str | None,
+    sent_scope: str | None = None,
     message_repository=MessageRepository,
 ) -> Message:
     """Build the current payload for a stored outgoing channel message."""
@@ -138,6 +148,7 @@ async def build_stored_outgoing_channel_message(
         sender_name=sender_name,
         sender_key=sender_key,
         channel_name=channel_name,
+        sent_scope=sent_scope,
     )
 
 
@@ -289,6 +300,48 @@ async def handle_duplicate_message(
     )
 
 
+# A received message sets the channel's send scope only while it is fresh; one read out of old
+# packets (a channel added later, say) says nothing about what the others use now.
+RECEIVED_SCOPE_MAX_AGE_SECONDS = 300
+
+
+async def apply_received_scope(
+    *,
+    channel_key: str,
+    region: str | None,
+    sender: str | None,
+    sender_key: str | None,
+    received_at: int,
+    broadcast_fn: BroadcastFn,
+) -> bool:
+    """Make the region a received message used the scope its channel sends with.
+
+    Only a region the saved list can name counts (``region`` is None otherwise), so messages with
+    no scope or an unknown one leave the choice alone. A scope the owner picked stays until a
+    message newer than the pick arrives; this one then replaces it.
+    """
+    if not region or abs(time.time() - received_at) > RECEIVED_SCOPE_MAX_AGE_SECONDS:
+        return False
+    channel = await ChannelRepository.get_by_key(channel_key)
+    if channel is None:
+        return False
+    if channel.send_scope_at is not None and received_at < channel.send_scope_at:
+        return False
+    settings = await AppSettingsRepository.get()
+    if (sender and sender in settings.blocked_names) or (
+        sender_key and sender_key.lower() in settings.blocked_keys
+    ):
+        return False
+
+    await ChannelRepository.set_send_scope(
+        channel.key, normalize_region_scope(region), "auto", sender, received_at
+    )
+    refreshed = await ChannelRepository.get_by_key(channel.key)
+    if refreshed is not None:
+        broadcast_fn("channel", refreshed.model_dump())
+    return True
+
+
 async def create_message_from_decrypted(
     *,
     packet_id: int,
@@ -360,6 +413,19 @@ async def create_message_from_decrypted(
         channel_key_normalized,
     )
     await RawPacketRepository.mark_decrypted(packet_id, msg_id)
+
+    if realtime:
+        try:
+            await apply_received_scope(
+                channel_key=channel_key_normalized,
+                region=region,
+                sender=sender,
+                sender_key=resolved_sender_key,
+                received_at=received,
+                broadcast_fn=broadcast_fn,
+            )
+        except Exception:
+            logger.exception("Could not set the channel's send scope from a received message")
 
     broadcast_message(
         message=build_message_model(
@@ -572,6 +638,7 @@ async def create_outgoing_channel_message(
     channel_name: str | None,
     broadcast_fn: BroadcastFn,
     broadcast: bool = True,
+    sent_scope: str | None = None,
     message_repository=MessageRepository,
 ) -> Message | None:
     """Store and broadcast an outgoing channel message."""
@@ -584,6 +651,7 @@ async def create_outgoing_channel_message(
         outgoing=True,
         sender_name=sender_name,
         sender_key=sender_key,
+        sent_scope=sent_scope,
     )
     if msg_id is None:
         return None
@@ -597,6 +665,7 @@ async def create_outgoing_channel_message(
         sender_name=sender_name,
         sender_key=sender_key,
         channel_name=channel_name,
+        sent_scope=sent_scope,
         message_repository=message_repository,
     )
     if broadcast:

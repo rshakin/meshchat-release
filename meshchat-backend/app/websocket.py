@@ -94,14 +94,18 @@ def broadcast_event(event_type: str, data: dict, *, realtime: bool = True) -> No
     """Schedule a broadcast without blocking.
 
     Convenience function that creates an asyncio task to broadcast
-    an event to all connected WebSocket clients.
+    an event to all connected WebSocket clients; a new message also goes to phone alerts.
 
     Args:
         event_type: Event type string (e.g. "message", "raw_packet")
         data: Event payload dict
-        realtime: False for messages found by reading old packets; it changes nothing at present
+        realtime: False for messages found by reading old packets; they send no phone alert
     """
     asyncio.create_task(ws_manager.broadcast(event_type, data))
+    if event_type == "message" and realtime:  # a new message, not an old one decrypted later
+        from app.push.manager import push_manager
+
+        push_manager.schedule(data)
 
 
 def broadcast_error(message: str, details: str | None = None) -> None:

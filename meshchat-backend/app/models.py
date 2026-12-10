@@ -293,6 +293,25 @@ class Channel(BaseModel):
         default=None,
         description="Per-channel path hash mode override (0=1-byte, 1=2-byte, 2=3-byte, null = use radio default)",
     )
+    send_scope: str | None = Field(
+        default=None,
+        description=(
+            "The scope this channel sends with until it is changed: null = follow the channel "
+            "setting (flood_scope_override, then the app default); '' = no scope; '#name' = that "
+            "region. Picked by the owner or set from a received message (send_scope_source)."
+        ),
+    )
+    send_scope_source: str | None = Field(
+        default=None,
+        description="'manual' = picked by the owner, 'auto' = set from a received message",
+    )
+    send_scope_from: str | None = Field(
+        default=None, description="For 'auto': the sender of the message the scope came from"
+    )
+    send_scope_at: int | None = Field(
+        default=None,
+        description="When it was picked, or when the message it came from was received",
+    )
     last_read_at: int | None = None  # Server-side read state tracking
     favorite: bool = False
     muted: bool = False
@@ -367,6 +386,13 @@ class Message(BaseModel):
     sender_key: str | None = None
     outgoing: bool = False
     acked: int = 0
+    sent_scope: str | None = Field(
+        default=None,
+        description=(
+            "Channel messages you sent: the region scope it went out with ('#name', or '' for "
+            "no scope). None = not a message you sent here, or sent before this was recorded"
+        ),
+    )
     delivery_hops: int | None = Field(
         default=None,
         description=(
