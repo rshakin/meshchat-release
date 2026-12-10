@@ -10,9 +10,19 @@ const conversation = (hash) => (/^#\/(channel|dm)\/[0-9A-Za-z]+$/.test(hash || '
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data.json() || {}; } catch (e) { /* unreadable: still say that something came */ }
-  event.waitUntil(self.registration.showNotification(data.title || 'MeshChat', {
-    body: data.body || '', tag: data.tag || 'meshchat', icon: 'icon-192.png', data: { hash: conversation(data.hash) } }));
+  event.waitUntil(Promise.all([self.registration.showNotification(data.title || 'MeshChat', {
+    body: data.body || '', tag: data.tag || 'meshchat', icon: 'icon-192.png', data: { hash: conversation(data.hash) } }), badge(data.badge)]));
 });
+
+// the unread number on the Home Screen icon. An app that is on screen keeps it itself: it may have just read the message
+async function badge(count) {
+  if (!Number.isInteger(count) || count < 0 || !self.navigator.setAppBadge) return;
+  try {
+    const seen = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => c.visibilityState === 'visible');
+    if (seen.length) seen.forEach((c) => c.postMessage({ type: 'badge' }));
+    else await (count ? self.navigator.setAppBadge(count) : self.navigator.clearAppBadge());
+  } catch (e) { /* the number is an extra: the alert itself is shown either way */ }
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

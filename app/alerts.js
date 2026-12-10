@@ -126,6 +126,7 @@ window.meshAlerts = (ui) => {
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
       const d = e.data || {};
+      if (d.type === 'badge') ui.iconBadge();
       if (d.type === 'open' && /^#\/(channel|dm)\/[0-9A-Za-z]+$/.test(d.hash)) ui.go(d.hash);
     });
     if (navigator.serviceWorker.startMessages) navigator.serviceWorker.startMessages();

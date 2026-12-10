@@ -696,7 +696,7 @@ const channelMenuItems = (c) => [{ text: c.favorite ? 'Remove from favorites' : 
 const dmMenuItems = (c) => [{ text: c.favorite ? 'Remove from favorites' : 'Add to favorites', run: () => toggleFavorite('contact', c.public_key) }, { text: 'Remove contact', danger: true, ask: `Remove ${c.name || short(c.public_key)}? It also leaves the radio, and stays removed until you add it again.`, yes: 'Yes, remove', run: () => deleteContact(c) }];
 function renderLists() {
   const box = $('lists'); if (!box) return;
-  updateTitle();
+  updateTitle(); iconBadge();
   if (onPhone()) { PH.renderLists(box); return; }
   const r = route(), q = S.q, match = (n) => !q || String(n || '').toLowerCase().includes(q);
   const fold = S.fold;
@@ -1659,6 +1659,13 @@ function updateTitle() {
   if (ic) { ic.dataset.base = ic.dataset.base || ic.getAttribute('href'); ic.setAttribute('href', n > 0 ? ic.dataset.base.replace('%3C/svg%3E', "%3Ccircle cx='19' cy='5' r='4.5' fill='%23ff5c5c' stroke='none'/%3E%3C/svg%3E") : ic.dataset.base); }
 }
 document.addEventListener('visibilitychange', updateTitle);
+// The unread number on an installed app's icon (nothing where the browser has no such thing). Left as the last push
+// set it until the counts are loaded here; a zero also waits for the mentions, which arrive a little later.
+function iconBadge() {
+  if (!PH || !navigator.setAppBadge || !S.loaded) return;
+  const n = PH.unreadTotal(); if (!n && !S.mentionsLoaded) return;
+  (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
 function alertMention(m) {
   const p = alertPrefs(), name = m.sender_name || short(m.sender_key);
   const where = m.type === 'CHAN' ? (m.channel_name || (S.channels.find((c) => c.key === m.conversation_key) || {}).name || 'a channel') : 'a direct message';
@@ -1813,9 +1820,9 @@ async function loadBase() {
   await loadPersonal();   // first: the mentions and the sidebar depend on it
   const [channels, contacts, unreads, health, settings, radio] = await Promise.all([
     get('/api/channels'), getAllContacts(), get('/api/read-state/unreads'), get('/api/health'), get('/api/settings'), get('/api/radio/config').catch(() => null)]);
-  Object.assign(S, { channels, contacts, unreads, health, settings, radio });
+  Object.assign(S, { channels, contacts, unreads, health, settings, radio, loaded: true });
   get('/api/repeater-credentials').then((c) => { S.creds = c || {}; renderLists(); }).catch(() => { /* older back end: no saved logins */ });
-  loadMentions().then(() => { seeMentions(); renderLists(); if (route().kind === 'mentions') renderMentions(); });
+  loadMentions().then(() => { S.mentionsLoaded = true; seeMentions(); renderLists(); if (route().kind === 'mentions') renderMentions(); });
   const rf = roof();
   if (onPhone()) PH.loadPreviews();
   if (rf) get(`/api/contacts/${rf.public_key}/repeater/telemetry-history`).then((h) => { const l = h.slice().sort((a, b) => b.timestamp - a.timestamp)[0]; if (l) { S.roofLast = { battery: l.data.battery_volts }; renderLists(); } }).catch(() => {});
@@ -1858,7 +1865,7 @@ function measureScrollbar() {
 const refreshUnreads = () => get('/api/read-state/unreads').then((u) => { S.unreads = u; renderLists(); }).catch(() => { /* the minute timer tries again */ });
 const phoneUi = () => ({ C, S, el, $, store, route, go, get, post, toast, short, ago, dateShort, hm, kv, colorFor, initial, TYPE, DM_STEP, unread, lastTime, contactByKey, chatLists, isBlocked, unreadMentions, refreshUnreads, channelMenuItems, dmMenuItems, nodeMenuItems, loginBadge,
   radioWord, toggleFavorite, toggleMute, setHidden, addChannelDialog, addContactDialog, alertsDialog, alertPrefs, openCtx, closeCtx, setMain, setInfo, sigNode, scopeButton, mentionsUnread, activeMentions, renderLists, renderNodes, renderInfoConversation,
-  loadChannelInfo, loadRadioUsage, routeDetail, drawToolOut, discoverTool, traceTool, copyContact, contactLink, routingDialog, catchUp, redrawAll: () => { renderStatus(); render(); }, SETTINGS: window.meshSettingsTabs || [] });
+  loadChannelInfo, loadRadioUsage, routeDetail, drawToolOut, discoverTool, traceTool, copyContact, contactLink, routingDialog, catchUp, iconBadge, redrawAll: () => { renderStatus(); render(); }, SETTINGS: window.meshSettingsTabs || [] });
 async function start() {
   measureScrollbar(); buildShell();
   if (window.meshPhone) { PH = window.meshPhone(phoneUi()); PH.apply(); }

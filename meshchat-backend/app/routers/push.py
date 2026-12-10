@@ -11,10 +11,12 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.config import settings
+from app.push.badge import with_badge
 from app.push.manager import push_manager
 from app.push.rules import clean_kinds
 from app.push.vapid import ensure_vapid_keys
 from app.repository.push_subscriptions import PushSubscriptionRepository
+from app.repository.settings import AppSettingsRepository
 from app.signin import session_token, signin
 
 router = APIRouter(prefix="/push", tags=["push"])
@@ -147,14 +149,14 @@ async def test_alert(body: PushAddress) -> dict:
     sub = await PushSubscriptionRepository.get_by_endpoint(body.endpoint)
     if sub is None:
         raise HTTPException(status_code=404, detail="Alerts are not on for this phone")
+    payload = {
+        "title": "MeshChat",
+        "body": "Alerts work on this phone.",
+        "hash": "",
+        "tag": "meshchat-test",
+    }
     result = await push_manager.deliver(
-        sub,
-        {
-            "title": "MeshChat",
-            "body": "Alerts work on this phone.",
-            "hash": "",
-            "tag": "meshchat-test",
-        },
+        sub, await with_badge(payload, await AppSettingsRepository.get())
     )
     if not result.ok:
         what = f"HTTP {result.status} {result.reason}".strip() if result.status else result.reason

@@ -6,7 +6,7 @@ import logging
 import time
 from collections import defaultdict, deque
 
-from app.push import rules
+from app.push import badge, rules
 from app.push.send import Delivery, send_push
 from app.push.vapid import ensure_vapid_keys
 from app.repository.channels import ChannelRepository
@@ -95,7 +95,10 @@ class PushManager:
             if kind and self._allow(sub["id"]):
                 wanted.append((sub, rules.alert(data, kind, channel_name, contact_name)))
         if wanted:
-            await asyncio.gather(*(self.deliver(sub, payload) for sub, payload in wanted))
+            number = await badge.with_badge({}, app_settings)
+            await asyncio.gather(
+                *(self.deliver(sub, {**payload, **number}) for sub, payload in wanted)
+            )
 
     async def deliver(self, sub: dict, payload: dict) -> Delivery:
         private, _ = await ensure_vapid_keys()

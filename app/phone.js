@@ -446,6 +446,7 @@ window.meshPhone = (ui) => {
   const alerts = window.meshAlerts ? window.meshAlerts(Object.assign({ head }, ui)) : null;
   function started() { if (on() && alerts) alerts.sync(); }
 
-  return { on, apply, started, screen, render, renderLists, head, chatHead, menuBtn, iconBtn, icon, nodeInfo, channelActions, status, loadPreviews, noteMessage, blockChanged, leave };
+  const unreadTotal = () => waiting().total;   // the number on the Unread tab, also used for the Home Screen icon
+  return { on, apply, started, screen, render, unreadTotal, renderLists, head, chatHead, menuBtn, iconBtn, icon, nodeInfo, channelActions, status, loadPreviews, noteMessage, blockChanged, leave };
 };
 })();

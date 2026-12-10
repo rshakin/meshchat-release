@@ -143,6 +143,11 @@ Choose direct messages and messages that mention you (both on at first) and, if 
 channels and blocked senders never alert, hidden channels only for a mention, and one phone gets at most 20 alerts a
 minute. **Send a test alert** shows whether they arrive.
 
+The Home Screen icon shows a red number: the same one as on the **Unread** tab. While MeshChat is closed it changes only
+when an alert arrives, so a message of a kind you did not choose is added with the next alert, and reading on another
+device shows once you open MeshChat again. Muted and hidden channels and blocked senders are not counted. Where a phone
+or browser has no such number, nothing changes.
+
 An alert carries the sender and the message through that push service, encrypted so that only your phone can read it.
 With a sign-in password on, only phones that are signed in get alerts: signing a phone out, or its sign-in running out,
 stops them until you sign in on it again. **With sign-in off, anyone who can reach MeshChat can switch on alerts for
