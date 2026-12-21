@@ -980,8 +980,9 @@ async function pickScope(key, value) {
   } catch (e) { toast(`Could not save the scope: ${e.message}`, true); }
   const box = !onPhone() && document.querySelector('.compose-box input'); if (box) box.focus();
 }
-// the line under a channel's message box
+// the line under a channel's message box. A phone leaves the scope out: the button in the header shows it
 function sendWhere(key) {
+  if (onPhone()) return 'Sends over the radio';
   const ch = S.channels.find((c) => c.key === key), sc = scopeOf(ch);
   return `Sends over the radio \u00b7 ${scopeWords(sc.name)}${sc.src === 'auto' ? ` (set automatically from ${autoWhy(ch)})` : ''}`;
 }

@@ -39,11 +39,16 @@ body.phone .pback-text { overflow: hidden; text-overflow: ellipsis; white-space:
 body.phone .ptitle { flex: 1; min-width: 0; text-align: center; }
 body.phone .ptitle h1 { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.phone .ptitle .sub { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* the scope button under a channel's name; the unseen margin around it makes it easy to tap */
-body.phone .ptitle .scope-sub { overflow: visible; }
-body.phone .scope-sub .scope-chip { font-size: 13px; padding: 3px 10px; max-width: 100%; }
-body.phone .scope-sub .scope-label { overflow: hidden; text-overflow: ellipsis; }
+/* a channel: name and scope button on one line from the left; a long name or region name is cut off, never the info button.
+   The unseen margin around the button makes it easy to tap */
+body.phone .ptitle-row { display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: 2px; text-align: left; }
+body.phone .ptitle-row h1 { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 20px; }
+body.phone .scope-sub { display: flex; flex: 0 0 auto; min-width: 0; max-width: 50%; }   /* a short region name stays whole: the channel name gives way */
+body.phone .scope-sub .scope-chip { flex: 0 1 auto; min-width: 0; max-width: 100%; font-size: 15px; padding: 5px 11px; }
+body.phone .scope-sub .scope-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.phone .scope-sub .scope-auto { font-size: 11px; }
 body.phone .scope-sub .scope-chip::before { content: ''; position: absolute; inset: -8px -10px; }
+body.phone .ptitle-muted { display: inline-flex; flex: none; color: var(--muted); }
 body.phone .pacts { display: flex; align-items: center; justify-content: flex-end; flex: none; min-width: 52px; gap: 4px; }
 body.phone .pib { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--accent); }
 
@@ -126,6 +131,7 @@ body.phone .mention-av::after { inset: -5px; }
 body.phone .m .chips { position: relative; min-height: 24px; align-items: center; cursor: pointer; }
 body.phone .m .chips:not(:empty)::before { content: ""; position: absolute; inset: -10px -8px; }
 body.phone .chip { font-size: 12px; }
+body.phone .m.out .chip { font-size: 14px; padding: 2px 10px; }   /* Sent, heard, scope */
 body.phone .older { align-self: center; }
 body.phone .composer { flex: none; padding: 6px 10px calc(8px + var(--sab)); border-top: 1px solid var(--line); background: var(--bar-bg); }
 body.phone .compose-box { padding: 3px 3px 3px 14px; gap: 8px; border-radius: 24px; }

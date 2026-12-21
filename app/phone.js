@@ -109,9 +109,11 @@ window.meshPhone = (ui) => {
   const large = (title, ...actions) => el('div', { class: 'head plarge' }, el('h1', { text: title }), ...actions);
   function chatHead(kind, key, title) {
     const ch = kind === 'channel' ? S.channels.find((c) => c.key === key) : null, ct = kind === 'dm' ? ui.contactByKey(key) : null;
-    const sub = ch ? el('div', { class: 'sub scope-sub' }, ui.scopeButton(ch), ch.muted ? ' · muted' : null) : ct && ct.last_seen ? `Direct message · heard ${ui.ago(ct.last_seen)}` : kind === 'dm' ? 'Direct message' : '';
+    const sub = ch ? '' : ct && ct.last_seen ? `Direct message · heard ${ui.ago(ct.last_seen)}` : kind === 'dm' ? 'Direct message' : '';
+    // a channel's name and its scope button share one line, from the left
+    const name = ch ? el('div', { class: 'ptitle-row' }, el('h1', { text: title }), el('div', { class: 'scope-sub' }, ui.scopeButton(ch)), ch.muted ? el('span', { class: 'ptitle-muted', role: 'img', 'aria-label': 'Muted' }, icon('mute', 18)) : null) : title;
     const href = kind === 'channel' ? `#/channel/${key}/info` : `#/nodes/${key}`;
-    return head(title, sub, [kind === 'channel' || ct ? el('a', { class: 'pib', href, 'aria-label': 'Details' }, icon('info')) : null]);
+    return head(name, sub, [kind === 'channel' || ct ? el('a', { class: 'pib', href, 'aria-label': 'Details' }, icon('info')) : null]);
   }
   // the "..." button of a node or repeater screen: favorite, the saved login, remove
   const menuBtn = (c, withDetails) => (c ? iconBtn('more', `Actions for ${nameOf(c)}`, () => sheet({ name: nameOf(c), items: [

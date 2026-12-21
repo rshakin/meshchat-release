@@ -208,7 +208,7 @@ Contact export is a separate file with names, keys and positions. It has no mess
 - No bots, MQTT or webhooks. Rebooting or disconnecting the radio is not offered.
 - MeshChat shows the messages it received; it cannot fetch older history from the mesh.
 - The page is in English only.
-- This is a young project (version 1.1.16). Keep backups.
+- This is a young project (version 1.1.17). Keep backups.
 
 ## License and credits
 

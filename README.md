@@ -14,7 +14,7 @@ stays connected to your radio, keeps your messages and contacts, and shows them 
 
 Everything is stored on your own server.
 
-This is version 1.1.16.
+This is version 1.1.17.
 
 ## Screenshots
 
